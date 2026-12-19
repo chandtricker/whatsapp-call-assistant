@@ -4,7 +4,7 @@
 
 <p align="center"><b>QR-linked WhatsApp assistant that calls you and talks in Urdu</b></p>
 
-A small website + server that links a **separate assistant WhatsApp number** by QR code,
+A small website + server that links a **separate assistant WhatsApp number** by QR code or phone-number pairing code,
 takes reminders, and at the set time **messages and/or calls your personal number on
 WhatsApp and speaks the reminder** on the call.
 
@@ -21,7 +21,7 @@ Built on [Baileys](https://baileys.wiki) (WhatsApp Web protocol) +
   people who agreed.
 - The assistant number **cannot call itself**, so reminders go from the assistant
   number to your personal number. That's why two numbers are needed.
-- **Never share the QR code or the `auth/` folder.** Anyone with them controls the
+- **Never share the QR code, pairing code, or the `auth/` folder.** Anyone with them controls the
   assistant WhatsApp account.
 - `baileys-voip` is brand new (Dec 2026). Calls may have rough edges; if a call fails,
   the reminder automatically falls back to a WhatsApp message.
@@ -42,7 +42,7 @@ Login sessions are saved for 30 days (surviving browser close and server
 restarts). After login the dashboard has four pages, each with its own
 link (`#connection`, `#reminders`, `#category`, `#api-key`; login is `#admin`):
 
-- **WhatsApp** — connection status, QR linking, reset link, test message/call.
+- **WhatsApp Connection** — connection status, QR or phone-number pairing-code linking, reset link, test message/call.
 - **Reminders** — create a new reminder and see reminder history
   (pending/done/failed, with filters). Finished reminders are kept in
   history (newest 100).
@@ -74,11 +74,16 @@ cp .env.example .env     # edit as above
 docker compose up -d --build
 ```
 
-## Link the assistant number (QR)
+## Link the assistant number (QR or phone number)
 
 1. Open the dashboard and log in.
 2. On the assistant number's phone: **WhatsApp → Settings → Linked Devices →
    Link a Device**, and scan the QR shown on the dashboard.
+   **Or link by phone number:** on the dashboard's WhatsApp Connection page,
+   choose the **Phone Number** tab, enter the assistant number with country
+   code, tap **Get pairing code**, then in WhatsApp tap
+   **"Link with phone number instead"** and enter the 8-character code.
+   Codes expire within a few minutes and requests are rate-limited.
 3. Status turns **Connected** and shows the assistant number. The session is saved in
    `auth/`, so you only scan once (until you log out / reset).
 

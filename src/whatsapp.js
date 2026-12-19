@@ -30,6 +30,38 @@ const silentLogger = {
  * If baileys-voip fails to load, messaging keeps working and call
  * attempts fail with a clear, stored reason.
  */
+
+// --- Phone-number pairing-code login helpers ---
+export const PAIRING_RATE_LIMIT_MS = 30000;
+
+/** Validate an assistant number for pairing: digits with country code. */
+export function validatePairingNumber(input) {
+  if (!input) return null;
+  const digits = String(input).replace(/\D/g, '').replace(/^00/, '');
+  if (digits.length < 10 || digits.length > 15) return null;
+  if (digits.startsWith('0')) return null; // country code never starts with 0
+  return digits;
+}
+
+/** "ABCD1234" -> "ABCD-1234" for display. */
+export function formatPairingCode(code) {
+  const clean = String(code || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  return clean.length === 8 ? `${clean.slice(0, 4)}-${clean.slice(4)}` : clean;
+}
+
+/** Mask a number for logs: keep country prefix + last 4. */
+export function maskNumber(digits) {
+  const d = String(digits || '');
+  return d.length <= 6 ? '•••' : `+${d.slice(0, 2)}•••${d.slice(-4)}`;
+}
+
+function pairingError(message, statusCode, extra = {}) {
+  const e = new Error(message);
+  e.statusCode = statusCode;
+  Object.assign(e, extra);
+  return e;
+}
+
 export class WhatsAppAssistant {
   constructor(store) {
     this.store = store;
@@ -44,6 +76,9 @@ export class WhatsAppAssistant {
     this.reconnectTimer = null;
     this.starting = false;
     this.chatHistory = []; // owner WhatsApp chat turns for Gemini context
+    this.registered = false; // creds.registered: already linked once
+    this.pairingLastAt = 0;  // last pairing-code request (rate limit)
+    this.pairingPending = false;
   }
 
   get connected() { return this.status === 'connected' && !!this.sock; }
@@ -54,6 +89,7 @@ export class WhatsAppAssistant {
       qrDataUrl: this.status === 'qr' ? this.qrDataUrl : null,
       me: this.me,
       lastError: this.lastError,
+      pairingAvailable: !this.connected && this.status !== 'logged_out',
       callsAvailable: !!this.calls,
       callError: this.callError,
       ownerNumber: config.ownerNumber,
@@ -67,6 +103,7 @@ export class WhatsAppAssistant {
     try {
       fs.mkdirSync(config.authDir, { recursive: true });
       const { state, saveCreds } = await useMultiFileAuthState(config.authDir);
+      this.registered = !!state.creds.registered;
       let version;
       try {
         ({ version } = await fetchLatestBaileysVersion());
@@ -120,6 +157,7 @@ export class WhatsAppAssistant {
     }
     if (connection === 'open') {
       this.status = 'connected';
+      this.registered = true;
       this.qrDataUrl = null;
       this.lastError = null;
       this.me = normalizeNumber(this.sock?.user?.id?.split(':')[0] || '');
@@ -159,9 +197,78 @@ export class WhatsAppAssistant {
     this.calls = null;
     this.me = null;
     fs.rmSync(config.authDir, { recursive: true, force: true });
+    this.registered = false;
+    this.pairingLastAt = 0;
     this.status = 'disconnected';
     this.lastError = null;
     await this.start();
+  }
+
+
+  /**
+   * Request a phone-number pairing code (alternative to QR). Only works
+   * while unlinked; the user types the code into WhatsApp on the
+   * assistant phone (Linked Devices > Link with phone number instead).
+   */
+  async requestPairingCode(phoneNumber, { now = Date.now() } = {}) {
+    const digits = validatePairingNumber(phoneNumber);
+    if (!digits) {
+      throw pairingError(
+        'Enter the assistant number with country code, e.g. 923001234567', 400);
+    }
+    if (this.connected || this.registered) {
+      throw pairingError(
+        'Already connected. Reset link first if you want to link a different number.', 409);
+    }
+    if (this.status === 'logged_out') {
+      throw pairingError(
+        'This link was logged out. Tap "Reset link" first, then request a pairing code.', 409);
+    }
+    if (this.pairingPending) {
+      throw pairingError('A pairing code request is already in progress. Wait a few seconds.', 429,
+        { retryAfterSeconds: 5 });
+    }
+    const waitMs = PAIRING_RATE_LIMIT_MS - (now - this.pairingLastAt);
+    if (this.pairingLastAt && waitMs > 0) {
+      throw pairingError(
+        `Please wait ${Math.ceil(waitMs / 1000)} seconds before requesting another code.`,
+        429, { retryAfterSeconds: Math.ceil(waitMs / 1000) });
+    }
+    // Make sure a socket is connecting (pairing needs the live connection).
+    if (!this.sock) {
+      await this.start();
+      const deadline = Date.now() + 8000;
+      while (!this.sock && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    }
+    if (!this.sock || typeof this.sock.requestPairingCode !== 'function') {
+      throw pairingError('WhatsApp is still connecting. Wait a few seconds and try again.', 503);
+    }
+    this.pairingPending = true;
+    this.pairingLastAt = now;
+    try {
+      console.log(`[whatsapp] pairing code requested for ${maskNumber(digits)}`);
+      const code = await Promise.race([
+        this.sock.requestPairingCode(digits),
+        new Promise((_, reject) => setTimeout(
+          () => reject(pairingError(
+            'WhatsApp did not respond in time. Check the number and try again.', 504)), 20000)),
+      ]);
+      if (!code) throw pairingError('WhatsApp did not return a pairing code. Try again.', 502);
+      return {
+        code: formatPairingCode(code),
+        expiresHint: 'Enter this code in WhatsApp within a few minutes — it expires quickly.',
+      };
+    } catch (e) {
+      if (e.statusCode) throw e;
+      console.error('[whatsapp] pairing code failed:', e.message);
+      throw pairingError(
+        'Could not get a pairing code. Check the number (with country code) '
+        + 'and that WhatsApp is installed on that phone, then try again.', 502);
+    } finally {
+      this.pairingPending = false;
+    }
   }
 
   async sendText(number, text) {

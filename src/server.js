@@ -299,6 +299,17 @@ app.delete('/api/settings/api-key', requireAuth, (req, res) => {
   res.json({ ok: true, apiKey: settings.removeApiKey() });
 });
 
+app.post('/api/whatsapp/pairing-code', requireAuth, async (req, res) => {
+  try {
+    const result = await whatsapp.requestPairingCode(req.body?.phoneNumber);
+    res.json({ ok: true, ...result });
+  } catch (e) {
+    const body = { error: e.message };
+    if (e.retryAfterSeconds) body.retryAfterSeconds = e.retryAfterSeconds;
+    res.status(e.statusCode || 502).json(body);
+  }
+});
+
 app.post('/api/whatsapp/reset', requireAuth, async (req, res) => {
   try {
     await whatsapp.reset();

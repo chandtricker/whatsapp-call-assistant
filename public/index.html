@@ -1005,6 +1005,20 @@
   .logo-img{width:62px;height:62px;border-radius:16px;flex:none;box-shadow:0 12px 28px rgba(0,0,0,.28)}
   .footer-logo-img{width:26px;height:26px;border-radius:7px}
   @media (max-width:640px){.logo-img{width:54px;height:54px;border-radius:14px}}
+
+  /* ---------- QR / phone-number link tabs ---------- */
+  #linkBox{margin-top:24px}
+  #qrBox{margin-top:18px}
+  .link-tabs{display:flex;padding:4px;gap:4px;border-radius:14px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14)}
+  .link-tabs button{flex:1;width:auto;margin:0;padding:10px 8px;border-radius:10px;background:transparent;color:rgba(255,255,255,.75);box-shadow:none;font-size:14.5px;font-weight:650}
+  .link-tabs button::after{display:none}
+  .link-tabs button.active{background:#fff;color:#101014}
+  #pairBox{margin-top:18px;text-align:left}
+  #pairBox .row{margin-top:14px}
+  .pair-code{display:block;width:100%;margin:18px 0 0;padding:18px 10px;border-radius:18px;background:rgba(52,199,89,.14);border:1px solid rgba(52,199,89,.5);color:#fff;box-shadow:none;font-size:34px;font-weight:800;letter-spacing:.18em;text-align:center;font-variant-numeric:tabular-nums}
+  .pair-code::after{display:none}
+  .pair-steps{margin:14px 0 0;padding-left:22px;line-height:1.75;font-size:14.5px;color:rgba(255,255,255,.85)}
+  .pair-error{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:rgba(255,69,58,.14);border:1px solid rgba(255,69,58,.45);color:#ffb3ad;font-size:14px;line-height:1.5}
 </style>
 </head>
 <body data-status="connecting" data-view="login">
@@ -1187,7 +1201,7 @@
   <section class="page active" id="page-connection">
     <div class="page-head">
       <h2>WhatsApp Connection</h2>
-      <p>Connect the assistant WhatsApp number here by scanning the QR code.</p>
+      <p>Connect the assistant WhatsApp number here with a QR code or a phone-number pairing code.</p>
     </div>
     <div class="grid-connection">
     <div class="card status-card">
@@ -1202,18 +1216,44 @@
           <p class="muted status-detail" id="statusDetail"></p>
         </div>
       </div>
-      <div id="qrBox" hidden>
-        <p>On the assistant number's phone, open <b>WhatsApp → Settings → Linked Devices → Link a Device</b>, then scan this QR code:</p>
-        <div class="qr-frame">
-          <span class="corner tl"></span><span class="corner tr"></span>
-          <span class="corner bl"></span><span class="corner br"></span>
-          <img class="qr" id="qrImg" alt="WhatsApp QR code">
-          <div class="scanline"></div>
+      <div id="linkBox" hidden>
+        <div class="link-tabs" role="tablist" aria-label="Link method">
+          <button type="button" id="tabQr" class="active" role="tab" aria-selected="true">QR Code</button>
+          <button type="button" id="tabPhone" role="tab" aria-selected="false">Phone Number</button>
         </div>
-        <p class="muted">The QR code refreshes every few seconds. Never share it — whoever scans it controls the assistant number.</p>
+        <div id="qrBox">
+          <p>On the assistant number's phone, open <b>WhatsApp → Settings → Linked Devices → Link a Device</b>, then scan this QR code:</p>
+          <div class="qr-frame">
+            <span class="corner tl"></span><span class="corner tr"></span>
+            <span class="corner bl"></span><span class="corner br"></span>
+            <img class="qr" id="qrImg" alt="WhatsApp QR code">
+            <div class="scanline"></div>
+          </div>
+          <p class="muted">The QR code refreshes every few seconds. Never share it — whoever scans it controls the assistant number.</p>
+        </div>
+        <div id="pairBox" hidden>
+          <p>Link with the assistant number instead of scanning — useful when the phone cannot scan a QR code.</p>
+          <label for="pairNumber">Assistant number (with country code)</label>
+          <input id="pairNumber" placeholder="923001234567" inputmode="tel" autocomplete="tel">
+          <div class="row">
+            <button class="primary-action" id="pairBtn">Get pairing code</button>
+          </div>
+          <div id="pairResult" hidden>
+            <button type="button" class="pair-code" id="pairCode" title="Tap to copy" aria-label="Pairing code, tap to copy"></button>
+            <p class="muted" id="pairHint">Tap the code to copy it. It expires quickly — enter it in WhatsApp right away.</p>
+            <ol class="pair-steps">
+              <li>Open <b>WhatsApp</b> on the assistant phone.</li>
+              <li>Go to <b>Settings → Linked Devices → Link a Device</b>.</li>
+              <li>Tap <b>“Link with phone number instead”</b>.</li>
+              <li>Enter the code above.</li>
+            </ol>
+          </div>
+          <p class="pair-error" id="pairError" hidden></p>
+          <p class="muted">Use a spare number for the assistant, never your main number — unofficial linking can get a number restricted. Never share the pairing code.</p>
+        </div>
       </div>
       <div class="row">
-        <button class="secondary" id="resetBtn">Reset link (new QR)</button>
+        <button class="secondary" id="resetBtn">Reset link</button>
         <button class="secondary" id="logoutBtn">Log out</button>
       </div>
     </div>
@@ -1585,11 +1625,68 @@ $('loginBtn').onclick = async () => {
 $('password').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('loginBtn').click(); });
 $('logoutBtn').onclick = async () => { await api('/api/logout', { method: 'POST' }); showLogin(); pendingPage = null; };
 $('resetBtn').onclick = async () => {
-  if (!confirm('Remove the current link and create a new QR code?')) return;
-  try { await api('/api/whatsapp/reset', { method: 'POST' }); toast('Creating a new QR code…'); refresh(); }
+  if (!confirm('Remove the current link? You can link again with a QR code or phone number.')) return;
+  try { await api('/api/whatsapp/reset', { method: 'POST' }); toast('Link reset. Connect with QR or phone number.'); refresh(); }
   catch (e) { toast(e.message); }
 };
 
+
+// --- Link method tabs: QR code / phone-number pairing code ---
+let linkTab = 'qr';
+function setLinkTab(tab) {
+  linkTab = tab;
+  $('tabQr').classList.toggle('active', tab === 'qr');
+  $('tabPhone').classList.toggle('active', tab === 'phone');
+  $('tabQr').setAttribute('aria-selected', tab === 'qr');
+  $('tabPhone').setAttribute('aria-selected', tab === 'phone');
+  $('qrBox').hidden = tab !== 'qr';
+  $('pairBox').hidden = tab !== 'phone';
+}
+$('tabQr').onclick = () => setLinkTab('qr');
+$('tabPhone').onclick = () => setLinkTab('phone');
+
+let pairCooldownTimer = null;
+$('pairBtn').onclick = async () => {
+  const btn = $('pairBtn');
+  const err = $('pairError');
+  err.hidden = true;
+  btn.disabled = true;
+  btn.textContent = 'Getting code…';
+  try {
+    const result = await api('/api/whatsapp/pairing-code', {
+      method: 'POST', body: { phoneNumber: $('pairNumber').value },
+    });
+    $('pairCode').textContent = result.code;
+    $('pairResult').hidden = false;
+    if (result.expiresHint) $('pairHint').textContent =
+      'Tap the code to copy it. ' + result.expiresHint;
+    toast('Pairing code ready — enter it in WhatsApp.');
+    // Client-side cooldown matching the server rate limit.
+    let left = 30;
+    btn.textContent = 'Get a new code (' + left + 's)';
+    clearInterval(pairCooldownTimer);
+    pairCooldownTimer = setInterval(() => {
+      left -= 1;
+      if (left <= 0) {
+        clearInterval(pairCooldownTimer);
+        btn.disabled = false;
+        btn.textContent = 'Get a new code';
+      } else {
+        btn.textContent = 'Get a new code (' + left + 's)';
+      }
+    }, 1000);
+  } catch (e) {
+    err.textContent = e.message;
+    err.hidden = false;
+    btn.disabled = false;
+    btn.textContent = 'Get pairing code';
+  }
+};
+$('pairCode').onclick = async () => {
+  const code = $('pairCode').textContent.replace('-', '');
+  try { await navigator.clipboard.writeText(code); toast('Code copied.'); }
+  catch { toast('Copy this code: ' + $('pairCode').textContent); }
+};
 
 // --- Custom date/time picker (iOS style, no native popup) ---
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -2023,7 +2120,7 @@ $('removeApiKeyBtn').onclick = async () => {
 const STATUS_LABEL = {
   disconnected: 'Disconnected — reconnecting…',
   connecting: 'Connecting…',
-  qr: 'Waiting for QR scan',
+  qr: 'Waiting to link',
   connected: 'Connected',
   logged_out: 'Logged out',
 };
@@ -2048,7 +2145,8 @@ async function refresh() {
   if (!wa.callsAvailable && wa.callError) notes.push(wa.callError);
   if (wa.lastError) notes.push(wa.lastError);
   $('statusDetail').textContent = notes.join('  •  ');
-  $('qrBox').hidden = !(wa.status === 'qr' && wa.qrDataUrl);
+  $('linkBox').hidden = connected;
+  if (!connected) setLinkTab(linkTab);
   if (wa.qrDataUrl && $('qrImg').src !== wa.qrDataUrl) $('qrImg').src = wa.qrDataUrl;
   if (wa.defaultTargetNumber) {
     if (!$('target').value) $('target').value = wa.defaultTargetNumber;
