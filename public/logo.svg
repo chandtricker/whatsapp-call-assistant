@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="WhatsApp Assistant logo">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2b2b31"/>
+      <stop offset="1" stop-color="#101014"/>
+    </linearGradient>
+    <linearGradient id="bubble" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e9e9ee"/>
+    </linearGradient>
+  </defs>
+  <!-- iOS-style dark squircle -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bg)"/>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+  <!-- chat bubble -->
+  <path d="M256 96c-88 0-160 64-160 144 0 46 24 87 62 113l-14 63 66-32c15 4 30 6 46 6 88 0 160-64 160-144S344 96 256 96z" fill="url(#bubble)"/>
+  <!-- voice waveform inside bubble -->
+  <g fill="#17171c">
+    <rect x="146" y="214" width="26" height="52" rx="13"/>
+    <rect x="190" y="188" width="26" height="104" rx="13"/>
+    <rect x="234" y="164" width="26" height="152" rx="13" fill="#25d366"/>
+    <rect x="278" y="188" width="26" height="104" rx="13"/>
+    <rect x="322" y="214" width="26" height="52" rx="13"/>
+  </g>
+  <!-- call badge -->
+  <circle cx="392" cy="392" r="72" fill="#25d366" stroke="#101014" stroke-width="14"/>
+  <path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z" fill="#ffffff" transform="translate(344 344) scale(4)"/>
+</svg>

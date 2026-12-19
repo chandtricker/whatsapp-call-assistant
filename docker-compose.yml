@@ -1,0 +1,14 @@
+services:
+  whatsapp-assistant:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Set your timezone so "5 baje" and dashboard times match your clock.
+      TZ: Asia/Karachi
+    ports:
+      # Localhost only: put Caddy (or another reverse proxy) in front for HTTPS.
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./auth:/app/auth   # WhatsApp session — SECRET, back it up, never share
+      - ./data:/app/data   # reminders.json

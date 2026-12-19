@@ -1,0 +1,2071 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f5f7">
+<title>WhatsApp Assistant</title>
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<link rel="apple-touch-icon" href="/logo.svg">
+<style>
+  :root{
+    --green:#25d366; --green-dark:#128c4a; --teal:#14b8a6; --violet:#8b5cf6;
+    --text:#eef6f1; --muted:#a7b8ae; --red:#f87171; --amber:#fbbf24;
+    --glass:rgba(255,255,255,.07); --glass-border:rgba(255,255,255,.14);
+    --radius:20px; --shadow:0 18px 50px rgba(0,0,0,.45);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; color:var(--text); min-height:100vh; overflow-x:hidden;
+    background:#07130d;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  /* ---------- animated aurora background ---------- */
+  .aurora{
+    position:fixed; inset:-25%; z-index:-3; pointer-events:none;
+    background:
+      radial-gradient(42% 38% at 18% 22%, rgba(37,211,102,.5), transparent 70%),
+      radial-gradient(38% 34% at 82% 16%, rgba(20,184,166,.45), transparent 70%),
+      radial-gradient(46% 42% at 72% 84%, rgba(139,92,246,.42), transparent 70%),
+      radial-gradient(36% 32% at 12% 88%, rgba(18,140,74,.5), transparent 70%),
+      linear-gradient(135deg,#07130d,#0a1f16 45%,#120e24);
+    background-size:180% 180%;
+    animation:auroraMove 22s ease-in-out infinite alternate;
+    filter:saturate(1.15);
+  }
+  @keyframes auroraMove{
+    0%{background-position:0% 0%,100% 0%,100% 100%,0% 100%,0% 50%; transform:rotate(0deg) scale(1)}
+    50%{background-position:60% 40%,30% 70%,40% 20%,80% 30%,100% 50%}
+    100%{background-position:100% 90%,0% 60%,10% 0%,40% 90%,0% 50%; transform:rotate(4deg) scale(1.08)}
+  }
+  .grid-overlay{
+    position:fixed; inset:0; z-index:-2; pointer-events:none; opacity:.35;
+    background:
+      linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
+    background-size:44px 44px;
+    mask-image:radial-gradient(ellipse 90% 80% at 50% 40%, #000 30%, transparent 100%);
+    -webkit-mask-image:radial-gradient(ellipse 90% 80% at 50% 40%, #000 30%, transparent 100%);
+  }
+  .orb{position:fixed; border-radius:50%; filter:blur(60px); z-index:-1; pointer-events:none; opacity:.55}
+  .orb.o1{width:340px;height:340px;background:rgba(37,211,102,.5);top:-90px;left:-70px;animation:float 13s ease-in-out infinite}
+  .orb.o2{width:280px;height:280px;background:rgba(139,92,246,.45);top:12%;right:-90px;animation:float 16s ease-in-out infinite reverse}
+  .orb.o3{width:240px;height:240px;background:rgba(20,184,166,.45);bottom:-80px;left:32%;animation:float 18s ease-in-out infinite}
+  @keyframes float{0%,100%{transform:translate(0,0)}50%{transform:translate(46px,-38px)}}
+  .particles{position:fixed; inset:0; z-index:-1; pointer-events:none; overflow:hidden}
+  .particles i{
+    position:absolute; bottom:-12px; border-radius:50%;
+    background:radial-gradient(circle,#c9ffe0,rgba(37,211,102,.15));
+    animation:rise linear infinite; opacity:0;
+  }
+  @keyframes rise{
+    0%{transform:translateY(0) translateX(0);opacity:0}
+    12%{opacity:.85}
+    88%{opacity:.5}
+    100%{transform:translateY(-108vh) translateX(38px);opacity:0}
+  }
+  .wrap{max-width:920px;margin:0 auto;padding:34px 20px 48px;position:relative}
+
+  /* ---------- header ---------- */
+  header{display:flex;align-items:center;gap:16px;margin-bottom:30px;animation:riseIn .6s ease both}
+  .logo{
+    width:56px;height:56px;border-radius:17px;flex:none;position:relative;
+    background:linear-gradient(140deg,var(--green),var(--teal) 60%,var(--violet));
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 10px 30px rgba(37,211,102,.45), inset 0 1px 0 rgba(255,255,255,.5);
+  }
+  .wave{display:flex;align-items:center;gap:3.5px;height:26px}
+  .wave span{width:4px;border-radius:3px;background:#fff;height:30%;animation:wave 1.25s ease-in-out infinite;box-shadow:0 0 8px rgba(255,255,255,.7)}
+  .wave span:nth-child(2){animation-delay:.12s}.wave span:nth-child(3){animation-delay:.24s}
+  .wave span:nth-child(4){animation-delay:.36s}.wave span:nth-child(5){animation-delay:.48s}
+  .wave span:nth-child(6){animation-delay:.6s}.wave span:nth-child(7){animation-delay:.72s}
+  body[data-status="connected"] .wave span{animation-duration:.75s}
+  body[data-status="qr"] .wave span,body[data-status="connecting"] .wave span{animation-duration:1.9s}
+  body[data-status="logged_out"] .wave span,body[data-status="disconnected"] .wave span{animation:none;height:30%}
+  @keyframes wave{0%,100%{height:28%}50%{height:100%}}
+  h1{
+    font-size:29px;margin:0;letter-spacing:-.02em;font-weight:800;
+    background:linear-gradient(100deg,#fff 20%,#9dffc4 38%,#5eead4 50%,#c4b5fd 62%,#fff 80%);
+    background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
+    animation:sheen 5s ease-in-out infinite;
+  }
+  @keyframes sheen{0%,100%{background-position:110% 0}50%{background-position:-10% 0}}
+  .subtitle{margin:3px 0 0;color:var(--muted);font-size:14.5px}
+
+  /* ---------- glass cards & controls ---------- */
+  .card,.scene-panel,.login-panel{
+    background:var(--glass); border:1px solid var(--glass-border); border-radius:var(--radius);
+    box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.12);
+    backdrop-filter:blur(16px) saturate(1.3); -webkit-backdrop-filter:blur(16px) saturate(1.3);
+  }
+  .card{padding:26px;margin-bottom:22px;animation:riseIn .55s ease both;transition:transform .25s,box-shadow .25s,border-color .25s}
+  .card:hover{transform:translateY(-3px);border-color:rgba(37,211,102,.45);box-shadow:0 24px 60px rgba(0,0,0,.5),0 0 0 1px rgba(37,211,102,.15),0 0 34px rgba(37,211,102,.14)}
+  #app .card:nth-child(2){animation-delay:.08s}#app .card:nth-child(3){animation-delay:.16s}
+  @keyframes riseIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+  h2{font-size:18px;margin:0 0 16px;letter-spacing:-.01em}
+  label{display:block;font-size:13px;font-weight:600;color:#cfe3d6;margin:15px 0 6px}
+  label:first-of-type{margin-top:0}
+  input,textarea,select{
+    width:100%;padding:12px 14px;border:1px solid rgba(255,255,255,.18);border-radius:12px;
+    font:inherit;font-size:15px;background:rgba(0,0,0,.28);color:var(--text);outline:none;
+    transition:border-color .18s,box-shadow .18s,background .18s;
+  }
+  input::placeholder,textarea::placeholder{color:#7d9184}
+  select option{background:#0d2016;color:var(--text)}
+  input:focus,textarea:focus,select:focus{
+    border-color:var(--green);background:rgba(0,0,0,.38);
+    box-shadow:0 0 0 3px rgba(37,211,102,.22),0 0 22px rgba(37,211,102,.22);
+  }
+  button{
+    font:inherit;font-size:15px;font-weight:700;cursor:pointer;border:0;border-radius:12px;
+    padding:13px 22px;color:#04150a;width:100%;margin-top:18px;position:relative;overflow:hidden;
+    background:linear-gradient(120deg,var(--green),var(--teal));
+    box-shadow:0 10px 26px rgba(37,211,102,.35);
+    transition:transform .15s,box-shadow .2s,filter .2s;
+    display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  }
+  button::after{
+    content:"";position:absolute;top:0;bottom:0;width:55%;left:-70%;
+    background:linear-gradient(105deg,transparent,rgba(255,255,255,.55),transparent);
+    transform:skewX(-20deg);transition:left .55s ease;
+  }
+  button:hover:not(:disabled){transform:translateY(-2px) scale(1.01);box-shadow:0 16px 36px rgba(37,211,102,.45);filter:brightness(1.06)}
+  button:hover:not(:disabled)::after{left:125%}
+  button:active:not(:disabled){transform:scale(.98)}
+  button:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+  button.secondary{
+    background:rgba(255,255,255,.08);color:var(--text);border:1px solid rgba(255,255,255,.2);
+    width:auto;margin-top:0;padding:10px 17px;font-size:14px;box-shadow:none;
+  }
+  button.secondary:hover:not(:disabled){background:rgba(255,255,255,.15);border-color:rgba(37,211,102,.55);box-shadow:0 8px 22px rgba(0,0,0,.35)}
+  button.danger{background:none;color:var(--red);width:auto;margin:0;padding:6px 10px;font-size:13px;box-shadow:none}
+  button.danger::after{display:none}
+  button.danger:hover{background:rgba(248,113,113,.13);transform:none;box-shadow:none}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .muted{color:var(--muted);font-size:13.5px;line-height:1.55}
+  .spinner{
+    width:16px;height:16px;border-radius:50%;flex:none;display:none;
+    border:2.5px solid rgba(4,21,10,.3);border-top-color:#04150a;animation:spin .7s linear infinite;
+  }
+  button.loading .spinner{display:block}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* ---------- status & QR ---------- */
+  .status{display:flex;align-items:center;gap:11px;font-size:16.5px;font-weight:700}
+  .dot{width:12px;height:12px;border-radius:50%;background:#9ca3af;flex:none;position:relative}
+  .dot.connected{background:var(--green);box-shadow:0 0 14px var(--green)}
+  .dot.qr,.dot.connecting{background:var(--amber);box-shadow:0 0 14px var(--amber)}
+  .dot.disconnected,.dot.logged_out{background:var(--red);box-shadow:0 0 14px var(--red)}
+  .dot::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid currentColor;opacity:0;animation:ping 1.8s ease-out infinite}
+  .dot.connected{color:var(--green)}.dot.qr,.dot.connecting{color:var(--amber)}
+  .dot.disconnected,.dot.logged_out{color:var(--red)}
+  @keyframes ping{0%{transform:scale(.55);opacity:.75}100%{transform:scale(1.3);opacity:0}}
+  #qrBox{margin-top:18px;text-align:center}
+  #qrBox p{text-align:left;font-size:14.5px;line-height:1.6}
+  .qr-frame{position:relative;display:inline-block;padding:16px;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.45),0 0 34px rgba(37,211,102,.25)}
+  .qr{display:block;width:240px;height:240px}
+  .corner{position:absolute;width:26px;height:26px;border:4px solid var(--green);z-index:2;filter:drop-shadow(0 0 6px rgba(37,211,102,.8))}
+  .corner.tl{top:6px;left:6px;border-right:0;border-bottom:0;border-radius:10px 0 0 0}
+  .corner.tr{top:6px;right:6px;border-left:0;border-bottom:0;border-radius:0 10px 0 0}
+  .corner.bl{bottom:6px;left:6px;border-right:0;border-top:0;border-radius:0 0 0 10px}
+  .corner.br{bottom:6px;right:6px;border-left:0;border-top:0;border-radius:0 0 10px 0}
+  .scanline{
+    position:absolute;left:16px;right:16px;height:3px;border-radius:2px;z-index:2;
+    background:linear-gradient(90deg,transparent,var(--green),transparent);
+    box-shadow:0 0 16px 3px rgba(37,211,102,.75);
+    animation:scan 2.6s ease-in-out infinite;
+  }
+  @keyframes scan{0%,100%{top:24px}50%{top:calc(100% - 27px)}}
+
+  /* ---------- reminders table ---------- */
+  table{width:100%;border-collapse:collapse;font-size:14.5px}
+  th{text-align:left;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em;padding:9px 10px;border-bottom:1px solid rgba(255,255,255,.14)}
+  td{padding:13px 10px;border-bottom:1px solid rgba(255,255,255,.08);vertical-align:top}
+  tr:last-child td{border-bottom:0}
+  tbody tr{animation:riseIn .4s ease both;transition:background .2s}
+  tbody tr:hover{background:rgba(255,255,255,.05)}
+  .badge{display:inline-block;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(255,255,255,.12);color:#d7e5db;text-transform:capitalize}
+  .badge.pending{background:rgba(251,191,36,.18);color:#fcd34d}
+  .badge.sent,.badge.done,.badge.completed{background:rgba(37,211,102,.18);color:#6ee7a0}
+  .badge.failed{background:rgba(248,113,113,.18);color:#fca5a5}
+
+  /* ---------- login scene ---------- */
+  #loginCard{animation:riseIn .55s ease both;padding-bottom:6px}
+  .scene-panel{padding:34px 34px 96px;text-align:center;overflow:hidden;position:relative}
+  .scene-panel h2{font-size:24px;margin:0 0 7px}
+  .scene-panel .tagline{color:var(--muted);font-size:15px;line-height:1.6;margin:0 auto 8px;max-width:560px}
+  .scene-art{display:flex;align-items:flex-end;justify-content:space-between;gap:4px;margin-top:14px}
+  .scene-side{text-align:center;flex:1.05;min-width:0}
+  .scene-side svg{width:100%;max-width:235px;height:auto;display:block;margin:0 auto;filter:drop-shadow(0 16px 28px rgba(0,0,0,.45))}
+  .scene-label{font-size:13px;color:#cfe3d6;font-weight:700;margin-top:10px}
+  .connection{flex:1.15;padding-bottom:88px;min-width:0}
+  .connection svg{width:100%;height:auto;display:block;overflow:visible}
+  .signal-path{stroke-dasharray:5 8;animation:dash 1.1s linear infinite}
+  @keyframes dash{to{stroke-dashoffset:-26}}
+  .call-btn{
+    width:58px;height:58px;border-radius:50%;margin:2px auto 0;position:relative;
+    background:linear-gradient(140deg,var(--green),var(--teal));
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 12px 32px rgba(37,211,102,.55);
+    animation:callPulse 1.8s ease-in-out infinite;
+  }
+  .call-btn svg{width:27px;height:27px;animation:wiggle 1.8s ease-in-out infinite}
+  .call-btn::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:2.5px solid var(--green);animation:ping 1.8s ease-out infinite}
+  @keyframes callPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+  @keyframes wiggle{0%,100%{transform:rotate(0)}8%{transform:rotate(-14deg)}16%{transform:rotate(12deg)}24%{transform:rotate(-8deg)}32%{transform:rotate(0)}}
+  .screen-wave rect{transform-origin:center;transform-box:fill-box;animation:wave 1.15s ease-in-out infinite}
+  .screen-wave rect:nth-child(2){animation-delay:.14s}.screen-wave rect:nth-child(3){animation-delay:.28s}
+  .screen-wave rect:nth-child(4){animation-delay:.42s}.screen-wave rect:nth-child(5){animation-delay:.56s}
+  .chat-pop{transform-origin:center;transform-box:fill-box;animation:pop 3.6s ease-in-out infinite}
+  .chat-pop.p2{animation-delay:1.2s}.chat-pop.p3{animation-delay:2.4s}
+  @keyframes pop{0%,55%,100%{opacity:.25;transform:scale(.88)}18%,42%{opacity:1;transform:scale(1.05)}}
+  .green-blink{animation:blinkDot 1.6s ease-in-out infinite}
+  @keyframes blinkDot{0%,100%{opacity:1}50%{opacity:.3}}
+  .head-bob{transform-origin:110px 98px;animation:bob 2.6s ease-in-out infinite}
+  @keyframes bob{0%,100%{transform:rotate(0) translateY(0)}50%{transform:rotate(1.6deg) translateY(2.5px)}}
+  .eye{transform-origin:center;transform-box:fill-box;animation:eyeBlink 4.4s ease-in-out infinite}
+  @keyframes eyeBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.12)}}
+  .mouth{transform-origin:center;transform-box:fill-box;animation:talk .5s ease-in-out infinite}
+  @keyframes talk{0%,100%{transform:scaleY(.5)}50%{transform:scaleY(1.2)}}
+  .sound-arc{opacity:0;animation:arc 1.8s ease-out infinite}
+  .sound-arc.a2{animation-delay:.35s}.sound-arc.a3{animation-delay:.7s}
+  @keyframes arc{0%{opacity:0}35%{opacity:.95}100%{opacity:0}}
+  .reminder-pop{
+    display:inline-block;font-size:13px;font-weight:700;border-radius:999px;padding:7px 15px;margin-bottom:14px;
+    background:linear-gradient(120deg,rgba(37,211,102,.28),rgba(20,184,166,.28));
+    border:1px solid rgba(37,211,102,.55);color:#bbf7d0;
+    box-shadow:0 8px 24px rgba(37,211,102,.25);
+    animation:bobble 3.2s ease-in-out infinite;
+  }
+  @keyframes bobble{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-7px) rotate(1deg)}}
+  .speech-bubble{
+    display:inline-block;font-size:13.5px;font-weight:600;color:#eafff2;
+    background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);
+    border-radius:16px;border-bottom-right-radius:5px;padding:9px 15px;margin-bottom:14px;
+    box-shadow:0 10px 26px rgba(0,0,0,.35);backdrop-filter:blur(8px);
+    animation:bobble 3.8s ease-in-out infinite reverse;
+  }
+  .speech-bubble .dots i{
+    display:inline-block;width:4.5px;height:4.5px;border-radius:50%;background:#9dffc4;
+    margin-left:3px;vertical-align:middle;animation:blink 1.2s infinite;
+  }
+  .speech-bubble .dots i:nth-child(2){animation-delay:.2s}.speech-bubble .dots i:nth-child(3){animation-delay:.4s}
+  @keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
+  .chips{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;margin-top:26px}
+  .chip{
+    font-size:12.5px;font-weight:700;color:#d9fbe7;
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);
+    border-radius:999px;padding:7px 15px;transition:transform .2s,border-color .2s,background .2s;
+  }
+  .chip:hover{transform:translateY(-2px);border-color:rgba(37,211,102,.6);background:rgba(37,211,102,.14)}
+
+  /* login card overlapping the scene */
+  .login-panel{
+    width:min(448px,94%);margin:-72px auto 0;position:relative;z-index:3;
+    padding:34px 36px 30px;text-align:left;
+    background:rgba(10,28,19,.72);
+    animation:riseIn .65s .12s ease both;
+  }
+  .lock{
+    width:58px;height:58px;border-radius:50%;margin:0 auto 16px;position:relative;
+    background:linear-gradient(140deg,rgba(37,211,102,.3),rgba(139,92,246,.3));
+    border:1px solid rgba(37,211,102,.55);color:#9dffc4;
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 0 30px rgba(37,211,102,.35);
+  }
+  .lock::after{
+    content:"";position:absolute;inset:-8px;border-radius:50%;
+    border:2px dashed rgba(37,211,102,.55);animation:spin 14s linear infinite;
+  }
+  .lock svg{width:26px;height:26px}
+  .login-panel h2{font-size:23px;margin:0 0 6px;text-align:center}
+  .login-sub{color:var(--muted);font-size:14.5px;margin:0 0 24px;line-height:1.55;text-align:center}
+  .field{position:relative}
+  .field label{margin:0 0 6px}
+  .field input{padding-left:42px;padding-right:48px}
+  .field .key-icon{
+    position:absolute;left:14px;bottom:12px;width:19px;height:19px;color:#7d9184;
+    pointer-events:none;transition:color .2s;
+  }
+  .field:focus-within .key-icon{color:var(--green)}
+  .field.error input{border-color:var(--red);box-shadow:0 0 0 3px rgba(248,113,113,.18),0 0 22px rgba(248,113,113,.25)}
+  .eye-btn{
+    position:absolute;right:6px;bottom:4px;width:38px;height:38px;margin:0;padding:0;
+    background:none;color:var(--muted);border-radius:9px;box-shadow:none;
+  }
+  .eye-btn::after{display:none}
+  .eye-btn:hover{background:rgba(255,255,255,.1);color:var(--text);transform:none;box-shadow:none}
+  .eye-btn svg{width:20px;height:20px}
+  .eye-btn .eye-off{display:none}
+  .eye-btn.showing .eye-off{display:block}
+  .eye-btn.showing .eye-on{display:none}
+  .login-error{display:none;color:#fca5a5;font-size:14px;font-weight:600;margin:13px 0 0;text-align:center}
+  .login-error.show{display:block;animation:riseIn .3s ease both}
+  .login-note{color:var(--muted);font-size:13px;margin:18px 0 0;line-height:1.55;text-align:center}
+  .shake{animation:shake .4s ease}
+  @keyframes shake{0%,100%{transform:none}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+  /* typing: scene speeds up */
+  #loginCard.typing .screen-wave rect{animation-duration:.45s}
+  #loginCard.typing .mouth{animation-duration:.28s}
+  #loginCard.typing .signal-path{animation-duration:.45s}
+  #loginCard.typing .call-btn{animation-duration:.9s}
+  /* error: red glow */
+  #loginCard.error .scene-panel{box-shadow:var(--shadow),0 0 44px rgba(248,113,113,.35);border-color:rgba(248,113,113,.5)}
+  #loginCard.error .call-btn{background:linear-gradient(140deg,#f87171,#dc2626);box-shadow:0 12px 32px rgba(220,38,38,.55)}
+  #loginCard.error .call-btn::after{border-color:#f87171}
+  /* success: scene fades/scales out */
+  #loginCard.success .scene-panel,#loginCard.success .login-panel{
+    transition:opacity .5s,transform .5s;opacity:0;transform:scale(.97) translateY(10px);
+  }
+
+  footer{text-align:center;color:var(--muted);font-size:13px;margin-top:10px}
+  #toast{
+    display:none;position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:50;
+    background:rgba(8,26,17,.88);color:#eafff2;font-size:14.5px;font-weight:600;
+    border:1px solid rgba(37,211,102,.45);
+    padding:14px 22px;border-radius:14px;box-shadow:0 16px 44px rgba(0,0,0,.55),0 0 26px rgba(37,211,102,.2);
+    backdrop-filter:blur(12px);max-width:min(92vw,480px);text-align:center;
+    animation:toastPop .35s cubic-bezier(.2,1.4,.4,1) both;
+  }
+  @keyframes toastPop{from{opacity:0;transform:translateX(-50%) translateY(16px) scale(.94)}to{opacity:1;transform:translateX(-50%)}}
+
+  @media (max-width:720px){
+    .wrap{padding:24px 14px 42px}
+    h1{font-size:24px}
+    .scene-panel{padding:28px 18px 92px}
+    .scene-side svg{max-width:150px}
+    .connection{padding-bottom:64px}
+    .call-btn{width:48px;height:48px}
+    .reminder-pop,.speech-bubble{font-size:11.5px;padding:6px 11px}
+    .login-panel{padding:30px 24px 26px;margin-top:-66px}
+    .card{padding:21px 18px}
+    table{font-size:13.5px}
+    th:nth-child(3),td:nth-child(3){display:none}
+    .qr{width:210px;height:210px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none!important;transition:none!important}
+  }
+
+  /* ---------- iOS white + dark glass theme ---------- */
+  :root{
+    --green:#34c759; --ink:#1d1d1f; --gray:#6e6e73; --blue:#0a84ff;
+    --text:#ffffff; --muted:rgba(255,255,255,.66);
+    --glass:rgba(22,22,27,.78); --glass-border:rgba(255,255,255,.16);
+    --radius:26px; --shadow:0 24px 60px rgba(0,0,0,.22),0 4px 16px rgba(0,0,0,.10);
+  }
+  html{color-scheme:light}
+  body{
+    background:#f5f5f7; color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",Inter,system-ui,"Helvetica Neue",Arial,sans-serif;
+    letter-spacing:-.01em;
+  }
+  .aurora{
+    background:
+      radial-gradient(42% 38% at 16% 18%, rgba(190,198,214,.55), transparent 70%),
+      radial-gradient(38% 34% at 84% 14%, rgba(214,218,228,.65), transparent 70%),
+      radial-gradient(46% 42% at 74% 86%, rgba(198,204,218,.5), transparent 70%),
+      radial-gradient(36% 32% at 10% 88%, rgba(226,228,234,.8), transparent 70%),
+      linear-gradient(160deg,#ffffff,#f5f5f7 48%,#ececf0);
+    filter:none;
+  }
+  .grid-overlay{opacity:.5;background:
+      linear-gradient(rgba(0,0,0,.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,0,0,.035) 1px, transparent 1px);
+    background-size:44px 44px;}
+  .orb{opacity:.5}
+  .orb.o1{background:rgba(190,198,214,.65)}
+  .orb.o2{background:rgba(210,214,224,.7)}
+  .orb.o3{background:rgba(200,206,220,.6)}
+  .particles i{background:radial-gradient(circle,rgba(60,60,67,.5),rgba(60,60,67,.06))}
+  .logo{
+    background:linear-gradient(150deg,#3a3a3f,#101014);
+    border:1px solid rgba(255,255,255,.25);border-radius:18px;
+    box-shadow:0 14px 34px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.35);
+  }
+  .wave span{background:#fff;box-shadow:none}
+  h1{
+    background:linear-gradient(100deg,#1d1d1f 25%,#8e8e93 45%,#1d1d1f 62%,#48484e 80%);
+    background-size:220% 100%;-webkit-background-clip:text;background-clip:text;
+    font-weight:700;letter-spacing:-.025em;
+  }
+  .subtitle{color:var(--gray)}
+  .card,.login-panel{
+    background:var(--glass);border:1px solid var(--glass-border);border-radius:var(--radius);
+    box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.22);
+    backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);
+    color:#fff;
+  }
+  .card:hover{border-color:rgba(255,255,255,.3);box-shadow:0 30px 70px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.25)}
+  .scene-panel{
+    background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.75);border-radius:32px;
+    box-shadow:0 24px 60px rgba(0,0,0,.12), inset 0 1px 0 #fff;
+    backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);
+    color:var(--ink);
+  }
+  .scene-panel .tagline{color:var(--gray)}
+  .scene-label{color:var(--ink)}
+  .scene-side svg{filter:drop-shadow(0 16px 26px rgba(0,0,0,.16))}
+  label{color:rgba(255,255,255,.78)}
+  input,textarea,select{
+    background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);
+    border-radius:14px;color:#fff;
+  }
+  input::placeholder,textarea::placeholder{color:rgba(255,255,255,.42)}
+  select option{background:#232329;color:#fff}
+  input:focus,textarea:focus,select:focus{
+    border-color:rgba(255,255,255,.55);background:rgba(255,255,255,.13);
+    box-shadow:0 0 0 4px rgba(10,132,255,.28);
+  }
+  button{
+    background:#fff;color:#101014;border-radius:999px;font-weight:600;
+    box-shadow:0 10px 26px rgba(0,0,0,.28);
+  }
+  button:hover:not(:disabled){box-shadow:0 16px 36px rgba(0,0,0,.34);filter:none}
+  button.secondary{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2)}
+  button.secondary:hover:not(:disabled){background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.4);box-shadow:0 8px 22px rgba(0,0,0,.3)}
+  button.danger{color:#ff6961}
+  button.danger:hover{background:rgba(255,105,97,.14)}
+  .spinner{border-color:rgba(0,0,0,.18);border-top-color:#101014}
+  .muted{color:var(--muted)}
+  .dot.connected{background:var(--green);box-shadow:0 0 12px rgba(52,199,89,.8);color:var(--green)}
+  .qr-frame{background:#fff;border-radius:22px;box-shadow:0 18px 44px rgba(0,0,0,.32)}
+  .corner{border-color:#1d1d1f;filter:none}
+  .scanline{background:linear-gradient(90deg,transparent,#1d1d1f,transparent);box-shadow:0 0 14px 2px rgba(0,0,0,.35)}
+  th{color:rgba(255,255,255,.55);border-bottom-color:rgba(255,255,255,.16)}
+  td{border-bottom-color:rgba(255,255,255,.09)}
+  tbody tr:hover{background:rgba(255,255,255,.06)}
+  .badge{background:rgba(255,255,255,.13);color:rgba(255,255,255,.85)}
+  .badge.pending{background:rgba(255,204,0,.18);color:#ffd60a}
+  .badge.sent,.badge.done,.badge.completed{background:rgba(52,199,89,.2);color:#63e68b}
+  .badge.failed{background:rgba(255,69,58,.2);color:#ff9d97}
+  .call-btn{background:linear-gradient(150deg,#3ddc68,#1fae4e);box-shadow:0 14px 34px rgba(52,199,89,.45)}
+  .call-btn::after{border-color:var(--green)}
+  .reminder-pop{
+    background:rgba(22,22,27,.82);border:1px solid rgba(255,255,255,.2);color:#fff;
+    box-shadow:0 12px 30px rgba(0,0,0,.25);backdrop-filter:blur(14px);
+  }
+  .speech-bubble{
+    background:rgba(22,22,27,.82);border:1px solid rgba(255,255,255,.2);color:#fff;
+    box-shadow:0 12px 30px rgba(0,0,0,.25);
+  }
+  .speech-bubble .dots i{background:#fff}
+  .chip{background:rgba(255,255,255,.65);border:1px solid rgba(0,0,0,.09);color:#3a3a3f;backdrop-filter:blur(10px)}
+  .chip:hover{border-color:rgba(0,0,0,.22);background:#fff}
+  .login-panel{background:rgba(18,18,22,.82)}
+  .lock{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.28);color:#fff;box-shadow:0 0 30px rgba(0,0,0,.35)}
+  .lock::after{border-color:rgba(255,255,255,.4)}
+  .login-sub,.login-note{color:var(--muted)}
+  .field .key-icon{color:rgba(255,255,255,.45)}
+  .field:focus-within .key-icon{color:#fff}
+  .field.error input{border-color:#ff453a;box-shadow:0 0 0 4px rgba(255,69,58,.25)}
+  .eye-btn{color:rgba(255,255,255,.6)}
+  .eye-btn:hover{background:rgba(255,255,255,.12);color:#fff}
+  .login-error{color:#ff9d97}
+  #loginCard.error .scene-panel{box-shadow:0 24px 60px rgba(0,0,0,.14),0 0 44px rgba(255,69,58,.28);border-color:rgba(255,69,58,.45)}
+  #loginCard.error .call-btn{background:linear-gradient(150deg,#ff6961,#d70015);box-shadow:0 14px 34px rgba(255,69,58,.5)}
+  #loginCard.error .call-btn::after{border-color:#ff453a}
+  footer{color:var(--gray)}
+  #toast{
+    background:rgba(22,22,27,.86);color:#fff;border:1px solid rgba(255,255,255,.2);
+    border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.35);
+    backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);
+  }
+
+  /* ---------- pages / navigation ---------- */
+  .page-nav{
+    display:flex;gap:6px;padding:6px;margin-bottom:22px;position:sticky;top:14px;z-index:20;
+    background:rgba(22,22,27,.78);border:1px solid rgba(255,255,255,.16);border-radius:999px;
+    box-shadow:0 18px 44px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.22);
+    backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);
+    animation:riseIn .5s ease both;
+  }
+  .page-nav button{
+    flex:1;width:auto;margin:0;padding:11px 8px;font-size:14px;border-radius:999px;
+    background:transparent;color:rgba(255,255,255,.72);box-shadow:none;white-space:nowrap;
+  }
+  .page-nav button::after{display:none}
+  .page-nav button:hover:not(:disabled){background:rgba(255,255,255,.1);color:#fff;transform:none;box-shadow:none}
+  .page-nav button.active{background:#fff;color:#101014;box-shadow:0 8px 22px rgba(0,0,0,.3)}
+  .page{display:none}
+  .page.active{display:block;animation:riseIn .45s ease both}
+  .page-head{margin:2px 4px 18px}
+  .page-head h2{font-size:26px;margin:0;letter-spacing:-.02em;color:var(--ink)}
+  .page-head p{margin:5px 0 0;color:var(--gray);font-size:14.5px;line-height:1.55}
+  .filter-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .filter-row button{width:auto;margin:0;padding:8px 16px;font-size:13.5px;background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.18);box-shadow:none}
+  .filter-row button::after{display:none}
+  .filter-row button.active{background:#fff;color:#101014}
+  .cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .cat-card{
+    background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:20px;
+    padding:18px;transition:border-color .2s,background .2s,transform .2s;
+  }
+  .cat-card:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.32)}
+  .cat-card.active{border-color:#34c759;background:rgba(52,199,89,.12);box-shadow:0 0 0 1px rgba(52,199,89,.5),0 14px 34px rgba(0,0,0,.3)}
+  .cat-card h3{margin:0 0 7px;font-size:16.5px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .cat-card p{margin:0;color:rgba(255,255,255,.68);font-size:13.5px;line-height:1.55}
+  .cat-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
+  .cat-actions button{width:auto;margin:0;padding:9px 16px;font-size:13.5px}
+  .badge.active-badge{background:rgba(52,199,89,.25);color:#63e68b}
+  .badge.preset-badge{background:rgba(255,255,255,.13);color:rgba(255,255,255,.75)}
+  .active-banner{
+    display:flex;align-items:center;gap:12px;padding:16px 20px;margin-bottom:22px;border-radius:22px;
+    background:rgba(22,22,27,.78);color:#fff;border:1px solid rgba(52,199,89,.55);
+    box-shadow:0 18px 44px rgba(0,0,0,.25);backdrop-filter:blur(22px) saturate(180%);
+    -webkit-backdrop-filter:blur(22px) saturate(180%);font-size:15px;line-height:1.5;
+  }
+  .key-status{font-size:15.5px;line-height:1.65}
+  .key-masked{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:rgba(255,255,255,.1);
+    border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:2px 10px}
+  .key-result{display:none;margin-top:16px;padding:14px 17px;border-radius:16px;font-size:14.5px;line-height:1.55;font-weight:600}
+  .key-result.show{display:block;animation:riseIn .3s ease both}
+  .key-result.ok{background:rgba(52,199,89,.16);border:1px solid rgba(52,199,89,.55);color:#a7f3c0}
+  .key-result.bad{background:rgba(255,69,58,.14);border:1px solid rgba(255,69,58,.5);color:#ffb3ad}
+  .key-result.info{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.2);color:#fff}
+  a.get-key{
+    display:inline-flex;align-items:center;gap:8px;margin-top:18px;color:#fff;font-weight:700;font-size:14.5px;
+    text-decoration:none;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);
+    padding:11px 18px;border-radius:999px;transition:background .2s,transform .2s;
+  }
+  a.get-key:hover{background:rgba(255,255,255,.2);transform:translateY(-1px)}
+  @media (max-width:720px){
+    .cat-grid{grid-template-columns:1fr}
+    .page-nav{top:10px}
+    .page-nav button{font-size:12.5px;padding:10px 4px}
+    .page-head h2{font-size:22px}
+  }
+
+  /* ============================================================
+     Premium iOS glass polish (final layer)
+     ============================================================ */
+  :root{
+    --glass:rgba(28,28,32,.66);
+    --glass-border:rgba(255,255,255,.22);
+    --radius:28px;
+    --shadow:0 30px 70px rgba(31,38,64,.20),0 6px 20px rgba(31,38,64,.10);
+  }
+  body{background:#f7f7fa;font-size:16px;line-height:1.5}
+  /* colorful ambient wallpaper so the frosted glass reads as glass */
+  .aurora{
+    inset:-18%;
+    background:
+      radial-gradient(38% 34% at 12% 10%, rgba(147,197,253,.75), transparent 70%),
+      radial-gradient(36% 32% at 88% 8%, rgba(196,181,253,.72), transparent 70%),
+      radial-gradient(42% 38% at 82% 88%, rgba(253,186,166,.68), transparent 70%),
+      radial-gradient(38% 34% at 8% 92%, rgba(167,243,208,.72), transparent 70%),
+      radial-gradient(30% 26% at 52% 46%, rgba(254,240,138,.4), transparent 70%),
+      linear-gradient(160deg,#ffffff,#f4f4f8 52%,#eceaf4);
+    animation:auroraMove 26s ease-in-out infinite alternate;
+  }
+  .grid-overlay{opacity:.28}
+  .orb{filter:blur(70px);opacity:.65}
+  .orb.o1{background:rgba(96,165,250,.55);width:420px;height:420px}
+  .orb.o2{background:rgba(167,139,250,.5);width:360px;height:360px}
+  .orb.o3{background:rgba(52,211,153,.45);width:320px;height:320px}
+  .particles i{background:radial-gradient(circle,rgba(90,90,110,.45),rgba(90,90,110,.05))}
+
+  .wrap{max-width:1080px;padding:40px 28px 56px}
+  header{gap:18px;margin-bottom:26px}
+  .logo{width:62px;height:62px;border-radius:19px;
+    background:linear-gradient(150deg,rgba(58,58,64,.92),rgba(16,16,20,.92));
+    backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);
+    box-shadow:0 18px 40px rgba(20,20,30,.3),inset 0 1px 0 rgba(255,255,255,.4)}
+  h1{font-size:34px;font-weight:750;letter-spacing:-.03em}
+  .subtitle{font-size:15.5px;margin-top:2px}
+
+  /* ---------- iOS segmented nav (light glass) ---------- */
+  .page-nav{
+    top:16px;gap:4px;padding:5px;margin-bottom:30px;border-radius:999px;
+    background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.8);
+    box-shadow:0 18px 44px rgba(31,38,64,.16),inset 0 1px 0 #fff;
+    backdrop-filter:blur(24px) saturate(190%);-webkit-backdrop-filter:blur(24px) saturate(190%);
+  }
+  .page-nav button{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    padding:12px 10px;font-size:15px;font-weight:600;color:#5b5b62;border-radius:999px;
+    transition:background .22s,color .22s,box-shadow .22s,transform .15s;
+  }
+  .page-nav button svg{width:18px;height:18px;flex:none}
+  .page-nav button:hover:not(:disabled){background:rgba(255,255,255,.65);color:#1d1d1f}
+  .page-nav button.active{
+    background:#ffffff;color:#101014;
+    box-shadow:0 6px 18px rgba(31,38,64,.18),inset 0 1px 0 #fff;
+  }
+  .page-nav button:active{transform:scale(.97)}
+
+  .page.active{animation:pageIn .45s cubic-bezier(.22,.9,.3,1) both}
+  @keyframes pageIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  .page-head{margin:4px 6px 22px}
+  .page-head h2{font-size:34px;font-weight:750;letter-spacing:-.03em}
+  .page-head p{font-size:16px;margin-top:6px;max-width:640px}
+
+  /* ---------- real frosted dark glass cards ---------- */
+  .card,.login-panel{
+    background:linear-gradient(155deg,rgba(44,44,52,.72),rgba(24,24,29,.66));
+    border:1px solid var(--glass-border);border-radius:var(--radius);
+    box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(255,255,255,.05);
+    backdrop-filter:blur(26px) saturate(185%);-webkit-backdrop-filter:blur(26px) saturate(185%);
+    padding:30px;margin-bottom:0;
+  }
+  .card:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.34);
+    box-shadow:0 38px 84px rgba(31,38,64,.26),inset 0 1px 0 rgba(255,255,255,.32)}
+  .card h2{font-size:21px;font-weight:700;letter-spacing:-.02em;margin:0 0 18px}
+  .card-eyebrow{
+    margin:0 0 7px;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+    color:rgba(255,255,255,.52);
+  }
+  label{font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
+    color:rgba(255,255,255,.6);margin:20px 0 8px}
+  input,textarea,select{
+    padding:15px 16px;border-radius:16px;font-size:16px;
+    background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.10);
+  }
+  textarea{resize:vertical;min-height:56px}
+  input:focus,textarea:focus,select:focus{
+    background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.6);
+    box-shadow:0 0 0 4px rgba(10,132,255,.35),inset 0 1px 0 rgba(255,255,255,.14);
+  }
+  button{padding:15px 24px;font-size:15.5px;border-radius:999px;margin-top:22px}
+  button:active:not(:disabled){transform:scale(.97)}
+  button.secondary{padding:12px 20px;font-size:14.5px;background:rgba(255,255,255,.12);
+    border:1px solid rgba(255,255,255,.24);backdrop-filter:blur(10px)}
+  button.secondary:hover:not(:disabled){background:rgba(255,255,255,.2)}
+  button.primary-action{width:auto;margin-top:0;padding:12px 22px;font-size:14.5px}
+  .row{gap:12px;margin-top:20px;align-items:center}
+  .muted{font-size:14.5px;color:rgba(255,255,255,.64)}
+
+  /* ---------- page grids ---------- */
+  .grid-connection{display:grid;grid-template-columns:1fr 1.08fr;gap:22px;align-items:start}
+  .grid-reminders{display:grid;grid-template-columns:.92fr 1.25fr;gap:22px;align-items:start}
+  .grid-apikey{display:grid;grid-template-columns:1.35fr .85fr;gap:22px;align-items:start}
+  .category-form-card{margin-top:22px;max-width:760px}
+  #page-category .card{margin-bottom:0}
+
+  /* ---------- connection status ---------- */
+  .status-top{display:flex;gap:18px;align-items:flex-start}
+  .wa-avatar{
+    width:66px;height:66px;flex:none;border-radius:50%;color:#fff;
+    display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(150deg,rgba(255,255,255,.22),rgba(255,255,255,.07));
+    border:1px solid rgba(255,255,255,.3);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 14px 30px rgba(0,0,0,.3);
+    transition:box-shadow .3s,border-color .3s;
+  }
+  .wa-avatar svg{width:33px;height:33px}
+  body[data-status="connected"] .wa-avatar{
+    border-color:rgba(52,199,89,.75);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 0 0 5px rgba(52,199,89,.18),0 14px 30px rgba(0,0,0,.3);
+  }
+  .status-main{flex:1;min-width:0;padding-top:3px}
+  .status{font-size:25px;font-weight:750;letter-spacing:-.02em;gap:12px}
+  .dot{width:13px;height:13px}
+  .status-chips{display:flex;flex-wrap:wrap;gap:9px;margin-top:15px}
+  .info-chip{
+    display:inline-flex;align-items:center;gap:7px;font-size:13.5px;font-weight:600;
+    color:rgba(255,255,255,.88);background:rgba(255,255,255,.11);
+    border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:7px 14px;
+    backdrop-filter:blur(8px);
+  }
+  .info-chip b{font-weight:750;letter-spacing:.01em}
+  .info-chip i{width:8px;height:8px;border-radius:50%;background:#8e8e93;flex:none}
+  .info-chip.good i{background:#34c759;box-shadow:0 0 9px rgba(52,199,89,.9)}
+  .info-chip.bad i{background:#ff453a;box-shadow:0 0 9px rgba(255,69,58,.8)}
+  .status-detail{margin:13px 0 0}
+  .status-detail:empty{display:none}
+  #qrBox{margin-top:24px}
+  .qr-frame{border-radius:24px;padding:18px}
+  .status-card .row{margin-top:24px}
+
+  /* ---------- reminders ---------- */
+  .filter-row{gap:8px;margin-bottom:18px}
+  .filter-row button{padding:9px 17px;font-size:13.5px;font-weight:600}
+  .reminder-items{display:flex;flex-direction:column;gap:11px}
+  .reminder-item{
+    display:grid;grid-template-columns:118px 1fr auto;gap:16px;align-items:center;
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);
+    border-radius:20px;padding:16px 18px;animation:riseIn .4s ease both;
+    transition:background .2s,border-color .2s,transform .2s;
+  }
+  .reminder-item:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.26);transform:translateY(-1px)}
+  .reminder-when strong{display:block;font-size:14.5px;font-weight:700;line-height:1.35}
+  .reminder-when span{display:block;font-size:12.5px;color:rgba(255,255,255,.55);margin-top:3px;word-break:break-all}
+  .reminder-main{min-width:0}
+  .reminder-main p{margin:0;font-size:15.5px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
+  .reminder-main .muted{display:block;margin-top:4px;font-size:13px}
+  .type-chip{
+    display:inline-block;margin-top:9px;font-size:11.5px;font-weight:700;letter-spacing:.05em;
+    text-transform:uppercase;color:rgba(255,255,255,.72);
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);
+    padding:3px 10px;border-radius:999px;
+  }
+  .reminder-side{display:flex;flex-direction:column;align-items:flex-end;gap:7px}
+  .badge{padding:4px 12px;font-size:12px}
+
+  /* ---------- category ---------- */
+  .active-banner{
+    gap:14px;padding:18px 22px;margin-bottom:22px;border-radius:24px;font-size:15.5px;
+    background:linear-gradient(155deg,rgba(44,44,52,.72),rgba(24,24,29,.66));
+    border:1px solid rgba(52,199,89,.55);
+    box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.26);
+    backdrop-filter:blur(26px) saturate(185%);-webkit-backdrop-filter:blur(26px) saturate(185%);
+  }
+  .banner-check{
+    width:30px;height:30px;flex:none;border-radius:50%;background:#34c759;color:#fff;
+    display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;
+    box-shadow:0 8px 20px rgba(52,199,89,.45);
+  }
+  .cat-grid{grid-template-columns:repeat(3,1fr);gap:16px}
+  .cat-card{
+    position:relative;border-radius:22px;padding:20px;
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.12);
+  }
+  .cat-card:hover{transform:translateY(-3px);background:rgba(255,255,255,.12)}
+  .cat-card.active{
+    border-color:rgba(52,199,89,.85);background:rgba(52,199,89,.14);
+    box-shadow:0 0 0 1.5px rgba(52,199,89,.65),0 18px 40px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.2);
+  }
+  .cat-card.active::after{
+    content:"✓";position:absolute;top:14px;right:14px;width:26px;height:26px;border-radius:50%;
+    background:#34c759;color:#fff;font-size:14px;font-weight:800;
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 8px 18px rgba(52,199,89,.5);
+  }
+  .cat-card h3{font-size:17px;padding-right:30px}
+  .cat-card p{font-size:14px;color:rgba(255,255,255,.68)}
+  .cat-actions button{padding:10px 17px}
+
+  /* ---------- API key ---------- */
+  .key-status{font-size:16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .key-dot{width:11px;height:11px;border-radius:50%;flex:none;background:#8e8e93}
+  .key-dot.good{background:#34c759;box-shadow:0 0 11px rgba(52,199,89,.9)}
+  .key-dot.info{background:#0a84ff;box-shadow:0 0 11px rgba(10,132,255,.8)}
+  .key-dot.bad{background:#ff9f0a;box-shadow:0 0 11px rgba(255,159,10,.85)}
+  .key-masked{border-radius:999px;padding:3px 13px;background:rgba(255,255,255,.12)}
+  .help-card .steps{margin:0 0 20px;padding-left:22px;color:rgba(255,255,255,.82);
+    font-size:15px;line-height:1.65}
+  .help-card .steps li{margin-bottom:8px}
+  .help-card .steps li::marker{color:#fff;font-weight:700}
+  a.get-key{margin:0 0 16px;background:#fff;color:#101014;border:0;
+    box-shadow:0 12px 28px rgba(0,0,0,.3);padding:13px 20px}
+  a.get-key svg{width:16px;height:16px}
+  a.get-key:hover{background:#fff;transform:translateY(-2px);box-shadow:0 18px 38px rgba(0,0,0,.36)}
+  a.get-key:active{transform:scale(.97)}
+
+  /* ---------- login scene polish ---------- */
+  .scene-panel{
+    background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.85);border-radius:36px;
+    box-shadow:0 34px 80px rgba(31,38,64,.18),inset 0 1px 0 #fff;
+    backdrop-filter:blur(28px) saturate(190%);-webkit-backdrop-filter:blur(28px) saturate(190%);
+  }
+  .scene-panel h2{font-size:30px;font-weight:750;letter-spacing:-.03em}
+  .login-panel{
+    background:linear-gradient(155deg,rgba(44,44,52,.78),rgba(20,20,25,.74));
+    border-radius:32px;padding:38px 38px 32px;
+    box-shadow:0 40px 90px rgba(20,20,34,.34),inset 0 1px 0 rgba(255,255,255,.3);
+  }
+  .login-panel h2{font-size:25px;font-weight:750;letter-spacing:-.02em}
+  .field label{letter-spacing:.09em}
+  .field .key-icon{bottom:16px}
+  .eye-btn{bottom:7px}
+  footer{margin-top:34px;font-size:13.5px}
+  #toast{border-radius:999px;padding:15px 26px;
+    background:rgba(28,28,32,.78);backdrop-filter:blur(24px) saturate(185%);
+    -webkit-backdrop-filter:blur(24px) saturate(185%)}
+
+  @media (max-width:900px){
+    .grid-connection,.grid-reminders,.grid-apikey{grid-template-columns:1fr}
+    .cat-grid{grid-template-columns:1fr 1fr}
+  }
+  @media (max-width:720px){
+    .wrap{padding:26px 16px 46px}
+    header{margin-bottom:20px}
+    .logo{width:54px;height:54px;border-radius:16px}
+    h1{font-size:26px}
+    .page-nav{top:10px;margin-bottom:24px}
+    .page-nav button{font-size:12.5px;padding:11px 3px;gap:5px}
+    .page-nav button svg{width:16px;height:16px}
+    .page-head h2{font-size:27px}
+    .page-head p{font-size:15px}
+    .card{padding:24px 20px;border-radius:24px}
+    .status{font-size:22px}
+    .wa-avatar{width:56px;height:56px}
+    .wa-avatar svg{width:28px;height:28px}
+    .cat-grid{grid-template-columns:1fr}
+    .reminder-item{grid-template-columns:1fr auto;gap:8px 14px}
+    .reminder-when{grid-column:1/-1;display:flex;gap:10px;align-items:baseline}
+    .reminder-when span{margin-top:0}
+    .scene-panel h2{font-size:25px}
+    .login-panel{padding:32px 24px 28px}
+  }
+
+  /* ===== performance pass: static wallpaper, cheap glass, lite mode ===== */
+  .aurora{inset:0;animation:none;filter:none;background:
+      radial-gradient(38% 34% at 12% 10%, rgba(147,197,253,.55), transparent 70%),
+      radial-gradient(36% 32% at 88% 8%, rgba(196,181,253,.5), transparent 70%),
+      radial-gradient(42% 38% at 82% 88%, rgba(253,186,166,.45), transparent 70%),
+      radial-gradient(38% 34% at 8% 92%, rgba(167,243,208,.5), transparent 70%),
+      linear-gradient(160deg,#ffffff,#f4f4f8 52%,#eceaf4)}
+  .orb,.particles,.grid-overlay{display:none!important}
+  .card,.login-panel,.scene-panel,.page-nav,.active-banner,#toast{
+    backdrop-filter:blur(12px) saturate(150%);-webkit-backdrop-filter:blur(12px) saturate(150%)}
+  .card,.login-panel,.active-banner{background:linear-gradient(155deg,rgba(44,44,52,.86),rgba(24,24,29,.84))}
+  .scene-panel{background:rgba(255,255,255,.72)}
+  .page-nav{background:rgba(255,255,255,.78)}
+  .logo,button.secondary,.info-chip,.chip,.reminder-pop,.speech-bubble{
+    backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .card:hover{transform:none}
+  .reminder-item,.cat-card{animation:none}
+  .reminder-item:hover,.cat-card:hover{transform:none}
+  .wave span{animation-name:waveScale;transform-origin:center;height:100%}
+  @keyframes waveScale{0%,100%{transform:scaleY(.28)}50%{transform:scaleY(1)}}
+  h1{animation:none}
+  body.tab-hidden *,body.tab-hidden *::before,body.tab-hidden *::after{animation-play-state:paused!important}
+  /* lite mode: low-end / mobile / reduced motion — no blur at all */
+  body.lite .card,body.lite .login-panel,body.lite .scene-panel,body.lite .page-nav,
+  body.lite .active-banner,body.lite #toast{
+    backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  body.lite .card,body.lite .login-panel,body.lite .active-banner{
+    background:linear-gradient(155deg,rgba(44,44,52,.96),rgba(24,24,29,.96))}
+  body.lite .scene-panel{background:rgba(255,255,255,.92)}
+  body.lite .page-nav{background:rgba(255,255,255,.94)}
+  body.lite .card,body.lite .login-panel,body.lite .scene-panel,body.lite .page-nav{
+    box-shadow:0 10px 28px rgba(31,38,64,.14),inset 0 1px 0 rgba(255,255,255,.25)}
+  body.lite .scene-side svg{filter:none}
+  body.lite .wave span,body.lite .dot,body.lite .scanline,
+  body.lite .scene-panel *,body.lite .login-panel .lock-ring{animation:none!important}
+  @media (max-width:768px){
+    .card,.login-panel,.scene-panel,.page-nav,.active-banner,#toast{
+      backdrop-filter:none;-webkit-backdrop-filter:none}
+    .card,.login-panel,.active-banner{background:linear-gradient(155deg,rgba(44,44,52,.95),rgba(24,24,29,.95))}
+    .scene-panel{background:rgba(255,255,255,.9)}
+    .page-nav{background:rgba(255,255,255,.93)}
+  }
+
+  /* ===== reminders: history only + FAB + new-reminder sheet ===== */
+  #page-reminders .history-card{width:100%}
+  #page-reminders{padding-bottom:96px}
+  .fab-add{
+    position:fixed;right:26px;bottom:26px;z-index:60;
+    width:64px;height:64px;margin:0;padding:0;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(155deg,rgba(52,52,60,.96),rgba(20,20,25,.96));
+    color:#fff;border:1px solid rgba(255,255,255,.35);
+    box-shadow:0 18px 42px rgba(20,20,34,.38),inset 0 1px 0 rgba(255,255,255,.4);
+    cursor:pointer;transition:transform .15s ease,box-shadow .2s ease;
+  }
+  .fab-add svg{width:30px;height:30px;pointer-events:none}
+  .fab-add:hover{transform:translateY(-2px);box-shadow:0 24px 52px rgba(20,20,34,.42),inset 0 1px 0 rgba(255,255,255,.45)}
+  .fab-add:active{transform:scale(.93)}
+  .fab-add:focus-visible{outline:3px solid rgba(10,132,255,.65);outline-offset:3px}
+  .history-empty{text-align:center;padding:38px 18px 30px}
+  .history-empty .empty-plus{
+    width:54px;height:54px;margin:0 auto 14px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:600;
+    color:#fff;background:rgba(255,255,255,.12);border:1px dashed rgba(255,255,255,.4);
+  }
+  .history-empty p{margin:0;color:rgba(255,255,255,.72);font-size:15.5px;line-height:1.6}
+  .history-empty strong{color:#fff}
+  .modal-overlay{
+    position:fixed;inset:0;z-index:80;background:rgba(16,16,22,.55);
+    display:none;align-items:center;justify-content:center;padding:22px;
+  }
+  .modal-overlay.open{display:flex;animation:fadeIn .18s ease both}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  .modal-sheet{
+    width:100%;max-width:520px;max-height:calc(100dvh - 44px);overflow-y:auto;
+    background:linear-gradient(155deg,rgba(46,46,54,.98),rgba(24,24,29,.98));
+    border:1px solid rgba(255,255,255,.28);border-radius:28px;color:#fff;
+    box-shadow:0 34px 84px rgba(12,12,20,.5),inset 0 1px 0 rgba(255,255,255,.3);
+    padding:28px 28px 26px;animation:sheetIn .22s cubic-bezier(.22,.9,.3,1) both;
+  }
+  @keyframes sheetIn{from{opacity:0;transform:translateY(22px) scale(.98)}to{opacity:1;transform:none}}
+  .modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+  .modal-head h2{margin:0;font-size:23px;font-weight:750;letter-spacing:-.02em}
+  .modal-close{
+    width:36px;height:36px;flex:none;margin:0;padding:0;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;font-size:17px;line-height:1;
+    background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.22);
+    box-shadow:none;cursor:pointer;
+  }
+  .modal-close:active{transform:scale(.92)}
+  .modal-error{display:none;margin:16px 0 0;padding:12px 15px;border-radius:14px;
+    background:rgba(255,69,58,.16);border:1px solid rgba(255,69,58,.45);
+    color:#ffb3ad;font-size:14.5px;line-height:1.5}
+  .modal-error.show{display:block}
+  .modal-actions{display:flex;gap:12px;margin-top:24px}
+  .modal-actions button{flex:1;margin:0}
+  .modal-actions .secondary{flex:0 0 auto}
+  body.modal-open{overflow:hidden}
+  body.lite .modal-overlay,body.lite .modal-sheet{animation:none}
+  @media (max-width:720px){
+    .fab-add{right:18px;bottom:18px;width:60px;height:60px}
+    .modal-overlay{align-items:flex-end;padding:0}
+    .modal-sheet{max-width:none;max-height:92dvh;border-radius:28px 28px 0 0;
+      padding:24px 20px calc(22px + env(safe-area-inset-bottom))}
+    .modal-actions{flex-direction:column-reverse}
+    .modal-actions .secondary{flex:1}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .modal-overlay,.modal-sheet{animation:none}
+    .fab-add{transition:none}
+  }
+
+.site-footer{margin:36px auto 8px;padding:22px 20px 6px;text-align:center;color:#6e6e73;font-size:13px;border-top:1px solid rgba(0,0,0,.08)}
+.footer-brand{display:flex;align-items:center;justify-content:center;gap:9px;color:#1d1d1f;font-weight:700;font-size:15px;letter-spacing:-.01em}
+.footer-logo{display:inline-flex;align-items:center;gap:2.5px;background:#1d1d1f;border-radius:8px;padding:6px 7px}
+.footer-logo i{display:block;width:2.5px;border-radius:2px;background:#fff}
+.footer-logo i:nth-child(1){height:7px}.footer-logo i:nth-child(2){height:12px}.footer-logo i:nth-child(3){height:16px}.footer-logo i:nth-child(4){height:10px}.footer-logo i:nth-child(5){height:6px}
+.footer-links{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:center;margin:12px 0 10px}
+.footer-links span{color:#3a3a3c;font-weight:600}
+.footer-copy{color:#86868b}
+
+  /* ===== custom iOS-style date/time picker (no native popup, lightweight) ===== */
+  .picker button{width:auto;margin:0;box-shadow:none}
+  .picker button::after{display:none}
+  .picker button:hover:not(:disabled){transform:none;filter:none;box-shadow:none}
+  .quick-chips{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 12px}
+  .quick-chips button{
+    padding:9px 15px;font-size:13.5px;font-weight:600;border-radius:999px;
+    background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2);
+  }
+  .quick-chips button:active{transform:scale(.96)}
+  .quick-chips button.active{background:#fff;color:#101014;border-color:#fff}
+  .picker-date-btn{
+    width:100%;display:flex;align-items:center;gap:11px;text-align:left;
+    padding:14px 16px;border-radius:14px;font-size:15.5px;font-weight:600;
+    background:rgba(255,255,255,.09);color:#fff;border:1px solid rgba(255,255,255,.16);
+  }
+  .picker-date-btn svg{width:20px;height:20px;flex:none;opacity:.85}
+  .picker-date-btn .picker-chev{width:17px;height:17px;margin-left:auto;transition:transform .18s ease}
+  .picker-date-btn[aria-expanded="true"] .picker-chev{transform:rotate(180deg)}
+  .picker-date-btn:focus-visible,.quick-chips button:focus-visible,.cal-nav:focus-visible,
+  .cal-day:focus-visible,.ampm button:focus-visible{outline:3px solid rgba(10,132,255,.65);outline-offset:2px}
+  .picker-cal{
+    margin-top:10px;padding:14px 14px 10px;border-radius:18px;
+    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);
+  }
+  .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .cal-head strong{font-size:16px;font-weight:700;letter-spacing:-.01em}
+  .cal-nav{
+    width:40px;height:40px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.16);
+  }
+  .cal-nav svg{width:18px;height:18px}
+  .cal-nav:disabled{opacity:.3;cursor:not-allowed}
+  .cal-weekdays,.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+  .cal-weekdays span{text-align:center;font-size:11.5px;font-weight:700;letter-spacing:.04em;
+    color:rgba(255,255,255,.5);padding:4px 0 6px;text-transform:uppercase}
+  .cal-day{
+    height:42px;padding:0;border-radius:12px;font-size:15px;font-weight:550;
+    background:transparent;color:#fff;border:1px solid transparent;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .cal-day:hover:not(:disabled):not(.selected){background:rgba(255,255,255,.13)}
+  .cal-day.today{border-color:rgba(255,255,255,.55);font-weight:750}
+  .cal-day.selected{background:#fff;color:#101014;font-weight:750}
+  .cal-day:disabled{color:rgba(255,255,255,.28);cursor:not-allowed}
+  .cal-blank{height:42px}
+  .picker-time{display:flex;align-items:flex-end;gap:10px;margin-top:14px}
+  .time-col{flex:1;min-width:0}
+  .time-col>span{display:block;font-size:11.5px;font-weight:700;letter-spacing:.05em;
+    text-transform:uppercase;color:rgba(255,255,255,.55);margin:0 0 6px 2px}
+  .time-col select{height:50px;font-size:16px;font-weight:600;text-align:center;text-align-last:center;padding:10px 6px}
+  .time-sep{font-size:20px;font-weight:700;color:rgba(255,255,255,.6);padding-bottom:13px}
+  .ampm-col{flex:1.25}
+  .ampm{display:flex;height:50px;padding:4px;gap:4px;border-radius:14px;
+    background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16)}
+  .ampm button{flex:1;padding:0;border-radius:10px;font-size:15px;font-weight:650;
+    background:transparent;color:rgba(255,255,255,.65)}
+  .ampm button.active{background:#fff;color:#101014}
+  .picker-summary{
+    margin:14px 0 0;padding:12px 15px;border-radius:14px;font-size:14.5px;line-height:1.5;
+    background:rgba(52,199,89,.13);border:1px solid rgba(52,199,89,.4);color:#c9f5d6;
+  }
+  .picker-summary.past{background:rgba(255,69,58,.14);border-color:rgba(255,69,58,.45);color:#ffb3ad}
+  body.lite .picker-date-btn .picker-chev{transition:none}
+  @media (max-width:420px){
+    .cal-day{height:40px;font-size:14.5px}
+    .quick-chips button{padding:9px 12px;font-size:13px}
+  }
+  @media (prefers-reduced-motion:reduce){.picker-date-btn .picker-chev{transition:none}}
+
+  .page-nav button span{line-height:1.15;text-align:center}
+
+  /* calendar month buttons: perfect iOS circles */
+  .picker .cal-nav{width:38px;height:38px;min-width:38px;flex:0 0 38px;aspect-ratio:1;margin:0;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.18);box-shadow:none}
+  .picker .cal-nav:hover:not(:disabled){background:rgba(255,255,255,.22)}
+  .picker .cal-nav:active:not(:disabled){transform:scale(.94)}
+  .picker .cal-nav svg{width:16px;height:16px;flex:none}
+  .cal-head{padding:2px 2px 0}
+
+  .logo-img{width:62px;height:62px;border-radius:16px;flex:none;box-shadow:0 12px 28px rgba(0,0,0,.28)}
+  .footer-logo-img{width:26px;height:26px;border-radius:7px}
+  @media (max-width:640px){.logo-img{width:54px;height:54px;border-radius:14px}}
+</style>
+</head>
+<body data-status="connecting" data-view="login">
+<div class="aurora" aria-hidden="true"></div>
+<div class="grid-overlay" aria-hidden="true"></div>
+<div class="orb o1" aria-hidden="true"></div>
+<div class="orb o2" aria-hidden="true"></div>
+<div class="orb o3" aria-hidden="true"></div>
+<div class="particles" aria-hidden="true">
+  <i style="left:6%;width:5px;height:5px;animation-duration:11s"></i>
+  <i style="left:14%;width:4px;height:4px;animation-duration:14s;animation-delay:2s"></i>
+  <i style="left:24%;width:6px;height:6px;animation-duration:12s;animation-delay:5s"></i>
+  <i style="left:37%;width:4px;height:4px;animation-duration:15s;animation-delay:1s"></i>
+  <i style="left:49%;width:5px;height:5px;animation-duration:10s;animation-delay:4s"></i>
+  <i style="left:58%;width:4px;height:4px;animation-duration:13s;animation-delay:7s"></i>
+  <i style="left:67%;width:6px;height:6px;animation-duration:12s;animation-delay:3s"></i>
+  <i style="left:76%;width:4px;height:4px;animation-duration:16s;animation-delay:6s"></i>
+  <i style="left:85%;width:5px;height:5px;animation-duration:11s;animation-delay:2.5s"></i>
+  <i style="left:93%;width:4px;height:4px;animation-duration:14s;animation-delay:8s"></i>
+</div>
+<div class="wrap">
+
+<header>
+  <img class="logo-img" src="/logo.svg" alt="WhatsApp Assistant logo" width="62" height="62">
+  <div>
+    <h1>WhatsApp Assistant</h1>
+    <p class="subtitle">Your WhatsApp assistant</p>
+  </div>
+</header>
+
+<section id="loginCard" hidden aria-label="Admin login">
+  <div class="scene-panel">
+    <h2>Welcome back</h2>
+    <p class="tagline">The assistant calls from the computer, you talk on your phone in Urdu.</p>
+
+    <div class="scene-art" aria-hidden="true">
+      <!-- Left: computer -->
+      <div class="scene-side">
+        <div class="reminder-pop">⏰ Reminder: Dawa khani hai</div>
+        <svg viewBox="0 0 220 190" role="img" aria-label="Computer running the assistant">
+          <rect x="25" y="18" width="170" height="118" rx="10" fill="#17171c" stroke="rgba(0,0,0,.28)" stroke-width="2"/>
+          <rect x="35" y="28" width="150" height="98" rx="6" fill="#232329"/>
+          <circle cx="47" cy="40" r="3.5" fill="#f87171"/><circle cx="59" cy="40" r="3.5" fill="#fbbf24"/>
+          <circle cx="71" cy="40" r="3.5" fill="#34c759"/>
+          <rect x="86" y="36" width="52" height="8" rx="4" fill="rgba(255,255,255,.16)"/>
+          <circle class="green-blink" cx="172" cy="40" r="4.5" fill="#34c759"/>
+          <g>
+            <rect x="46" y="56" width="42" height="42" rx="5" fill="#ffffff"/>
+            <rect x="51" y="61" width="11" height="11" rx="2" fill="#17171c"/>
+            <rect x="54.5" y="64.5" width="4" height="4" fill="#ffffff"/>
+            <rect x="72" y="61" width="11" height="11" rx="2" fill="#17171c"/>
+            <rect x="75.5" y="64.5" width="4" height="4" fill="#ffffff"/>
+            <rect x="51" y="82" width="11" height="11" rx="2" fill="#17171c"/>
+            <rect x="54.5" y="85.5" width="4" height="4" fill="#ffffff"/>
+            <rect x="68" y="77" width="6" height="6" fill="#17171c"/>
+            <rect x="78" y="86" width="6" height="6" fill="#17171c"/>
+          </g>
+          <g class="screen-wave" fill="#ffffff">
+            <rect x="104" y="66" width="6" height="22" rx="3"/>
+            <rect x="116" y="58" width="6" height="38" rx="3"/>
+            <rect x="128" y="52" width="6" height="50" rx="3"/>
+            <rect x="140" y="58" width="6" height="38" rx="3"/>
+            <rect x="152" y="66" width="6" height="22" rx="3"/>
+          </g>
+          <g class="chat-pop">
+            <rect x="46" y="106" width="76" height="14" rx="7" fill="rgba(255,255,255,.16)"/>
+            <circle cx="58" cy="113" r="2.4" fill="#ffffff"/><circle cx="67" cy="113" r="2.4" fill="#ffffff"/><circle cx="76" cy="113" r="2.4" fill="#ffffff"/>
+          </g>
+          <g class="chat-pop p2">
+            <rect x="132" y="106" width="46" height="14" rx="7" fill="#ffffff"/>
+            <circle cx="144" cy="113" r="2.4" fill="#17171c"/><circle cx="153" cy="113" r="2.4" fill="#17171c"/><circle cx="162" cy="113" r="2.4" fill="#17171c"/>
+          </g>
+          <path d="M100 136h20l5 20h-30z" fill="rgba(0,0,0,.35)"/>
+          <rect x="72" y="156" width="76" height="8" rx="4" fill="rgba(0,0,0,.28)"/>
+          <rect x="52" y="170" width="116" height="12" rx="6" fill="rgba(0,0,0,.06)" stroke="rgba(0,0,0,.22)"/>
+          <g stroke="rgba(0,0,0,.35)" stroke-width="2.5" stroke-linecap="round">
+            <path d="M66 176h12M86 176h12M106 176h12M126 176h12M146 176h12"/>
+          </g>
+        </svg>
+        <div class="scene-label">Computer · Assistant</div>
+      </div>
+
+      <!-- Center: call connection -->
+      <div class="connection">
+        <svg viewBox="0 0 160 70">
+          <defs>
+            <path id="signalPath" d="M4 56 C44 6, 116 6, 156 56"/>
+            <path id="signalPathBack" d="M156 56 C116 6, 44 6, 4 56"/>
+          </defs>
+          <use href="#signalPath" class="signal-path" fill="none" stroke="#1d1d1f" stroke-width="2.5" stroke-linecap="round"/>
+          <circle r="5" fill="#1d1d1f">
+            <animateMotion dur="2.2s" repeatCount="indefinite"><mpath href="#signalPath"/></animateMotion>
+          </circle>
+          <circle r="4" fill="#8e8e93">
+            <animateMotion dur="2.2s" begin="1.1s" repeatCount="indefinite"><mpath href="#signalPathBack"/></animateMotion>
+          </circle>
+        </svg>
+        <div class="call-btn">
+          <svg viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.24.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z"/></svg>
+        </div>
+      </div>
+
+      <!-- Right: person on a phone call -->
+      <div class="scene-side">
+        <div class="speech-bubble">Ji bhai, sun raha hun<span class="dots"><i></i><i></i><i></i></span></div>
+        <svg viewBox="0 0 220 190" role="img" aria-label="Person talking on a phone">
+          <g fill="none" stroke="#3a3a3f" stroke-width="4" stroke-linecap="round">
+            <path class="sound-arc" d="M162 52q13 19 0 38"/>
+            <path class="sound-arc a2" d="M176 40q19 31 0 62"/>
+            <path class="sound-arc a3" d="M190 28q25 43 0 86"/>
+          </g>
+          <path d="M58 182v-40q0-27 30-32l22-4 22 4q30 5 30 32v40z" fill="#2c2c30"/>
+          <path d="M92 108q18 12 36 0l-5 15q-13 7-26 0z" fill="#1c1c1f"/>
+          <path d="M66 140q-19 16-15 38" fill="none" stroke="#2c2c30" stroke-width="20" stroke-linecap="round"/>
+          <circle cx="53" cy="182" r="10" fill="#f2c49b"/>
+          <rect x="99" y="88" width="22" height="26" rx="8" fill="#e8b088"/>
+          <g class="head-bob">
+            <circle cx="75" cy="64" r="8.5" fill="#f2c49b"/>
+            <circle cx="145" cy="64" r="8.5" fill="#f2c49b"/>
+            <circle cx="110" cy="62" r="36" fill="#f2c49b"/>
+            <path d="M74 60q-2-36 36-38 38 2 36 38-6-23-23-26-26-5-40 9-7 8-9 17z" fill="#2b2118"/>
+            <circle class="eye" cx="96" cy="64" r="3.6" fill="#241a12"/>
+            <circle class="eye" cx="125" cy="64" r="3.6" fill="#241a12"/>
+            <path d="M110 67q4 7-1.5 10" fill="none" stroke="#d99a6c" stroke-width="3" stroke-linecap="round"/>
+            <ellipse class="mouth" cx="110" cy="84" rx="8" ry="5.5" fill="#8a4b38"/>
+            <g transform="rotate(16 156 62)">
+              <rect x="146" y="35" width="21" height="45" rx="6" fill="#111827"/>
+              <rect x="150" y="42" width="13" height="27" rx="2.5" fill="#3a3a3f"/>
+              <rect x="152.5" y="47" width="8" height="3" rx="1.5" fill="#ffffff"/>
+              <rect x="152.5" y="54" width="8" height="3" rx="1.5" fill="rgba(255,255,255,.55)"/>
+              <circle cx="156.5" cy="74.5" r="2" fill="#ffffff"/>
+            </g>
+            <circle cx="152" cy="80" r="10.5" fill="#f2c49b"/>
+          </g>
+          <path d="M156 136q29 6 31 31" fill="none" stroke="#2c2c30" stroke-width="20" stroke-linecap="round"/>
+          <path d="M187 166q-12-47-32-85" fill="none" stroke="#f2c49b" stroke-width="15" stroke-linecap="round"/>
+        </svg>
+        <div class="scene-label">You · Talking on the phone</div>
+      </div>
+    </div>
+
+    <div class="chips">
+      <span class="chip">QR Link</span>
+      <span class="chip">Voice Call</span>
+      <span class="chip">Urdu Voice</span>
+      <span class="chip">Reminders</span>
+    </div>
+  </div>
+
+  <div class="login-panel" id="loginPanel">
+    <div class="lock" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1.6" fill="currentColor" stroke="none"/></svg>
+    </div>
+    <h2>Admin Login</h2>
+    <p class="login-sub">Enter the admin password to open the dashboard.</p>
+    <div class="field" id="passwordField">
+      <label for="password">Admin password</label>
+      <svg class="key-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4.5"/><path d="M11.2 11.8 20 3"/><path d="M16.5 6.5l3 3"/></svg>
+      <input type="password" id="password" autocomplete="current-password" placeholder="Enter password">
+      <button type="button" class="eye-btn" id="togglePw" aria-label="Show or hide password">
+        <svg class="eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+        <svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.9 4.24A9.5 9.5 0 0 1 12 4c6.5 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19M6.61 6.61A13.5 13.5 0 0 0 2 12s3.5 8 10 8a9.7 9.7 0 0 0 5.39-1.61"/><path d="M2 2l20 20"/><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/></svg>
+      </button>
+    </div>
+    <p class="login-error" id="loginError" role="alert"></p>
+    <button id="loginBtn"><span class="spinner" aria-hidden="true"></span><span id="loginBtnText">Log in</span></button>
+    <p class="login-note">Keep this password private. Do not share it with anyone.</p>
+  </div>
+</section>
+
+<div id="app" hidden>
+  <nav class="page-nav" id="pageNav" aria-label="Pages">
+    <button type="button" data-page="connection" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8z"/></svg><span>WhatsApp Connection</span></button>
+    <button type="button" data-page="reminders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg><span>Reminders</span></button>
+    <button type="button" data-page="category"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2H2v10l9.3 9.3a1 1 0 0 0 1.4 0l8.6-8.6a1 1 0 0 0 0-1.4z"/><circle cx="7" cy="7" r="1.4" fill="currentColor" stroke="none"/></svg><span>Category</span></button>
+    <button type="button" data-page="apikey"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4.5"/><path d="M11.2 11.8 20 3"/><path d="M16.5 6.5l3 3"/></svg><span>API Key</span></button>
+  </nav>
+
+  <!-- ===== Page: WhatsApp Connection ===== -->
+  <section class="page active" id="page-connection">
+    <div class="page-head">
+      <h2>WhatsApp Connection</h2>
+      <p>Connect the assistant WhatsApp number here by scanning the QR code.</p>
+    </div>
+    <div class="grid-connection">
+    <div class="card status-card">
+      <div class="status-top">
+        <div class="wa-avatar" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8z"/><path d="M8.5 9.2c.2 2.6 3.7 6.1 6.3 6.3l1.2-1.7 2.5 1.2c-.3 1.5-1.4 2.3-3 2.1C11 16.5 7.5 13 6.9 8.5c-.2-1.6.6-2.7 2.1-3l1.2 2.5z" fill="currentColor" stroke="none"/></svg>
+        </div>
+        <div class="status-main">
+          <p class="card-eyebrow">Connection Status</p>
+          <div class="status"><span class="dot" id="dot"></span><span id="statusText">…</span></div>
+          <div class="status-chips" id="statusChips"></div>
+          <p class="muted status-detail" id="statusDetail"></p>
+        </div>
+      </div>
+      <div id="qrBox" hidden>
+        <p>On the assistant number's phone, open <b>WhatsApp → Settings → Linked Devices → Link a Device</b>, then scan this QR code:</p>
+        <div class="qr-frame">
+          <span class="corner tl"></span><span class="corner tr"></span>
+          <span class="corner bl"></span><span class="corner br"></span>
+          <img class="qr" id="qrImg" alt="WhatsApp QR code">
+          <div class="scanline"></div>
+        </div>
+        <p class="muted">The QR code refreshes every few seconds. Never share it — whoever scans it controls the assistant number.</p>
+      </div>
+      <div class="row">
+        <button class="secondary" id="resetBtn">Reset link (new QR)</button>
+        <button class="secondary" id="logoutBtn">Log out</button>
+      </div>
+    </div>
+
+    <div class="card test-card">
+      <p class="card-eyebrow">Quick check</p>
+      <h2>Test Message &amp; Call</h2>
+      <label for="testTarget">Your personal number (with country code)</label>
+      <input id="testTarget" placeholder="923001234567" inputmode="numeric">
+      <label for="testText">Test text (optional)</label>
+      <textarea id="testText" rows="2" placeholder="Leave empty for the default test text"></textarea>
+      <div class="row">
+        <button class="secondary" id="testMsgBtn">Send test message</button>
+        <button class="primary-action" id="testCallBtn">Make test call</button>
+      </div>
+      <p class="muted">The assistant will message or call this number so you can check everything works.</p>
+    </div>
+    </div>
+  </section>
+
+  <!-- ===== Page: Reminders ===== -->
+  <section class="page" id="page-reminders">
+    <div class="page-head">
+      <h2>Reminders</h2>
+      <p>Your full reminder history. Tap the + button to add a new reminder.</p>
+    </div>
+    <div class="card history-card">
+      <p class="card-eyebrow">History</p>
+      <h2>Reminder History</h2>
+      <div class="filter-row" id="historyFilter">
+        <button type="button" data-filter="all" class="active">All</button>
+        <button type="button" data-filter="pending">Pending</button>
+        <button type="button" data-filter="done">Done</button>
+        <button type="button" data-filter="failed">Failed</button>
+      </div>
+      <div id="reminderList"><p class="muted">Loading…</p></div>
+    </div>
+    <button type="button" class="fab-add" id="addReminderFab" aria-label="Add a new reminder" title="Add a new reminder">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+  </section>
+
+  <!-- ===== New Reminder sheet (opened with the + button) ===== -->
+  <div class="modal-overlay" id="reminderModal" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="reminderModalTitle">
+      <div class="modal-head">
+        <div>
+          <p class="card-eyebrow">Schedule</p>
+          <h2 id="reminderModalTitle">New Reminder</h2>
+        </div>
+        <button type="button" class="modal-close" id="reminderModalClose" aria-label="Close">✕</button>
+      </div>
+      <label for="target">Target number (your personal number, with country code)</label>
+      <input id="target" placeholder="923001234567" inputmode="numeric">
+      <label for="text">Reminder text</label>
+      <textarea id="text" rows="2" placeholder="Take your medicine"></textarea>
+      <label id="dueAtLabel">Date &amp; time</label>
+      <div class="picker" id="duePicker" role="group" aria-labelledby="dueAtLabel">
+        <div class="quick-chips" id="quickChips">
+          <button type="button" data-quick="5">In 5 min</button>
+          <button type="button" data-quick="30">In 30 min</button>
+          <button type="button" data-quick="60">In 1 hour</button>
+          <button type="button" data-quick="tomorrow">Tomorrow 9 AM</button>
+        </div>
+        <button type="button" class="picker-date-btn" id="pickerDateBtn" aria-expanded="false" aria-controls="pickerCal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+          <span id="pickerDateLabel">Choose a date</span>
+          <svg class="picker-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="picker-cal" id="pickerCal" hidden>
+          <div class="cal-head">
+            <button type="button" class="cal-nav" id="calPrev" aria-label="Previous month">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+            </button>
+            <strong id="calTitle">Month</strong>
+            <button type="button" class="cal-nav" id="calNext" aria-label="Next month">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+          </div>
+          <div class="cal-weekdays" aria-hidden="true"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
+          <div class="cal-grid" id="calGrid"></div>
+        </div>
+        <div class="picker-time">
+          <div class="time-col"><span>Hour</span><select id="pickerHour" aria-label="Hour"></select></div>
+          <div class="time-sep" aria-hidden="true">:</div>
+          <div class="time-col"><span>Minute</span><select id="pickerMinute" aria-label="Minute"></select></div>
+          <div class="time-col ampm-col"><span>&nbsp;</span>
+            <div class="ampm" id="pickerAmpm" role="group" aria-label="AM or PM">
+              <button type="button" data-ampm="AM">AM</button>
+              <button type="button" data-ampm="PM">PM</button>
+            </div>
+          </div>
+        </div>
+        <p class="picker-summary" id="pickerSummary" role="status"></p>
+        <input type="hidden" id="dueAt">
+      </div>
+      <label for="type">Type</label>
+      <select id="type">
+        <option value="both" selected>Message + Call</option>
+        <option value="message">Message only</option>
+        <option value="call">Call only</option>
+      </select>
+      <p class="modal-error" id="reminderModalError" role="alert"></p>
+      <div class="modal-actions">
+        <button type="button" class="secondary" id="reminderModalCancel">Cancel</button>
+        <button type="button" id="addBtn">Set reminder</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Page: Category ===== -->
+  <section class="page" id="page-category">
+    <div class="page-head">
+      <h2>Category</h2>
+      <p>Choose a category, or make your own. The assistant talks on calls and chat based on the active category.</p>
+    </div>
+    <div class="active-banner" id="activeCategoryBanner">Loading categories…</div>
+    <div class="card">
+      <p class="card-eyebrow">Talk style</p>
+      <h2>Categories</h2>
+      <div class="cat-grid" id="categoryList"><p class="muted">Loading…</p></div>
+    </div>
+    <div class="card category-form-card">
+      <p class="card-eyebrow">Your own</p>
+      <h2 id="categoryFormTitle">Add Your Own Category</h2>
+      <label for="catName">Category name</label>
+      <input id="catName" placeholder="e.g. Cricket, Driving, Exam Prep">
+      <label for="catInstruction">How should the assistant talk in this category?</label>
+      <textarea id="catInstruction" rows="3" placeholder="e.g. Talk about cricket matches, ask about my favourite team, and keep the mood fun and energetic."></textarea>
+      <button id="addCategoryBtn">Add category</button>
+      <div class="row">
+        <button class="secondary" id="cancelEditCategoryBtn" hidden>Cancel editing</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Page: API Key ===== -->
+  <section class="page" id="page-apikey">
+    <div class="page-head">
+      <h2>API Key</h2>
+      <p>Add your own Google Gemini API key. The assistant uses it for talking, voice and replies.</p>
+    </div>
+    <div class="grid-apikey">
+    <div class="card">
+      <p class="card-eyebrow">Google Gemini</p>
+      <h2>Gemini API Key</h2>
+      <p class="key-status" id="apiKeyStatus">Loading…</p>
+      <label for="apiKeyInput">Your Gemini API key</label>
+      <div class="field">
+        <input type="password" id="apiKeyInput" autocomplete="off" placeholder="Paste your API key here" style="padding-left:14px">
+        <button type="button" class="eye-btn" id="toggleApiKey" aria-label="Show or hide API key">
+          <svg class="eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+          <svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.9 4.24A9.5 9.5 0 0 1 12 4c6.5 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19M6.61 6.61A13.5 13.5 0 0 0 2 12s3.5 8 10 8a9.7 9.7 0 0 0 5.39-1.61"/><path d="M2 2l20 20"/><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/></svg>
+        </button>
+      </div>
+      <div class="row">
+        <button class="secondary" id="verifyApiKeyBtn">Verify key</button>
+        <button class="primary-action" id="saveApiKeyBtn">Save key</button>
+        <button class="secondary" id="removeApiKeyBtn" hidden>Remove saved key</button>
+      </div>
+      <div class="key-result" id="apiKeyResult" role="status"></div>
+      <p class="muted" style="margin-top:16px">Verify tests the key you typed (or the saved key if the box is empty) without saving it. Save checks the key first, then stores it safely on the server only — it is never shown in full again.</p>
+    </div>
+    <div class="card help-card">
+      <p class="card-eyebrow">Need a key?</p>
+      <h2>Get a free API key</h2>
+      <ol class="steps">
+        <li>Open Google AI Studio and sign in.</li>
+        <li>Create an API key for a project.</li>
+        <li>Copy it, paste it here, then tap <b>Verify key</b>.</li>
+        <li>Tap <b>Save key</b> — the assistant starts using yours.</li>
+      </ol>
+      <a class="get-key" href="https://aistudio.google.com/app/api-keys" target="_blank" rel="noopener noreferrer">Get your API key from Google AI Studio
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></a>
+      <p class="muted">Your key is stored only on the server and is never shown in full again.</p>
+    </div>
+    </div>
+  </section>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-brand"><img class="footer-logo-img" src="/logo.svg" alt="" width="26" height="26"> WhatsApp Assistant</div>
+  <div class="footer-links"><span>QR Link</span><span>Voice Call</span><span>Reminders</span><span>Categories</span></div>
+  <div class="footer-copy">© 2026 WhatsApp Assistant · Your assistant calls you and talks in Urdu</div>
+</footer>
+</div>
+<div id="toast"></div>
+
+<script>
+(function(){
+  var lite = false;
+  try {
+    lite = (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)
+      || (navigator.deviceMemory && navigator.deviceMemory <= 4)
+      || window.matchMedia('(max-width: 768px)').matches
+      || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch (e) {}
+  if (lite) document.body.classList.add('lite');
+  document.addEventListener('visibilitychange', function(){
+    document.body.classList.toggle('tab-hidden', document.hidden);
+  });
+})();
+
+const $ = (id) => document.getElementById(id);
+let connected = false;
+let remindersCache = [];
+let historyFilter = 'all';
+let categoriesCache = [];
+let editingCategoryId = null;
+let settingsLoaded = false;
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.style.display = 'block';
+  t.style.animation = 'none'; void t.offsetWidth; t.style.animation = '';
+  setTimeout(() => t.style.display = 'none', 4500);
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    headers: { 'Content-Type': 'application/json' },
+    ...opts,
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && path !== '/api/login') { showLogin(); throw new Error('Login required'); }
+  if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+  return data;
+}
+
+// --- Hash routing ---
+// #admin = login, #connection = WhatsApp Connection, #reminders,
+// #category, #api-key. Refresh/deep-link/back-forward keep the page.
+const PAGES = {
+  connection: { hash: 'connection', title: 'WhatsApp Connection' },
+  reminders: { hash: 'reminders', title: 'Reminders' },
+  category: { hash: 'category', title: 'Category' },
+  apikey: { hash: 'api-key', title: 'API Key' },
+};
+const HASH_TO_PAGE = {
+  connection: 'connection', reminders: 'reminders',
+  category: 'category', 'api-key': 'apikey', apikey: 'apikey',
+};
+let authed = false;
+let currentPage = 'connection';
+let pendingPage = null; // deep-linked page to open after login
+
+function pageFromHash() {
+  const h = location.hash.replace(/^#/, '').toLowerCase();
+  if (h === 'admin') return 'admin';
+  return HASH_TO_PAGE[h] || null;
+}
+function setHash(hash) {
+  // replaceState: fix up the URL without adding a history entry.
+  history.replaceState(null, '', '#' + hash);
+}
+
+function showLogin() {
+  const wasAuthed = authed;
+  authed = false;
+  document.body.dataset.view = 'login';
+  $('loginCard').hidden = false; $('app').hidden = true;
+  settingsLoaded = false;
+  document.title = 'Admin · WhatsApp Assistant';
+  const fromHash = pageFromHash();
+  if (fromHash && fromHash !== 'admin') pendingPage = fromHash;
+  else if (wasAuthed) pendingPage = null; // explicit logout
+  if (location.hash !== '#admin') setHash('admin');
+}
+function showApp() {
+  const entering = !authed;
+  authed = true;
+  document.body.dataset.view = 'app';
+  $('loginCard').hidden = true; $('app').hidden = false;
+  $('loginCard').classList.remove('success', 'error', 'typing');
+  if (!settingsLoaded) { settingsLoaded = true; loadCategories(); loadApiKeyStatus(); }
+  if (entering) {
+    // Restore the deep-linked / last page, else WhatsApp Connection.
+    const target = pageFromHash();
+    const page = (target && target !== 'admin') ? target : (pendingPage || 'connection');
+    pendingPage = null;
+    if (location.hash !== '#' + PAGES[page].hash) setHash(PAGES[page].hash);
+    showPage(page, false);
+  }
+}
+
+// --- Page navigation ---
+function showPage(name, scroll = true) {
+  if (!PAGES[name]) name = 'connection';
+  currentPage = name;
+  document.querySelectorAll('#pageNav button').forEach((b) =>
+    b.classList.toggle('active', b.dataset.page === name));
+  document.querySelectorAll('.page').forEach((p) =>
+    p.classList.toggle('active', p.id === 'page-' + name));
+  document.title = PAGES[name].title + ' · WhatsApp Assistant';
+  if (name === 'category') loadCategories();
+  if (name === 'apikey') loadApiKeyStatus();
+  if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+document.querySelectorAll('#pageNav button').forEach((b) => {
+  b.onclick = () => {
+    const hash = '#' + PAGES[b.dataset.page].hash;
+    if (location.hash === hash) showPage(b.dataset.page);
+    else location.hash = hash; // hashchange switches the page (back works)
+  };
+});
+window.addEventListener('hashchange', () => {
+  const target = pageFromHash();
+  if (!authed) {
+    if (target && target !== 'admin') pendingPage = target;
+    if (location.hash !== '#admin') setHash('admin');
+    return;
+  }
+  if (!target || target === 'admin') {
+    // Invalid hash or #admin while logged in -> WhatsApp Connection.
+    setHash(PAGES.connection.hash);
+    showPage('connection');
+    return;
+  }
+  if (target !== currentPage) showPage(target);
+});
+
+// --- Login ---
+let typingTimer;
+$('password').addEventListener('input', () => {
+  $('loginCard').classList.add('typing');
+  $('loginCard').classList.remove('error');
+  $('passwordField').classList.remove('error');
+  $('loginError').classList.remove('show');
+  clearTimeout(typingTimer);
+  typingTimer = setTimeout(() => $('loginCard').classList.remove('typing'), 900);
+});
+$('togglePw').onclick = () => {
+  const pw = $('password');
+  const showing = pw.type === 'password';
+  pw.type = showing ? 'text' : 'password';
+  $('togglePw').classList.toggle('showing', showing);
+  pw.focus();
+};
+
+$('loginBtn').onclick = async () => {
+  const btn = $('loginBtn');
+  if (btn.classList.contains('loading')) return;
+  btn.classList.add('loading'); btn.disabled = true;
+  $('loginBtnText').textContent = 'Logging in…';
+  $('loginError').classList.remove('show');
+  try {
+    await api('/api/login', { method: 'POST', body: { password: $('password').value } });
+    $('loginBtnText').textContent = 'Welcome! 🎉';
+    $('loginCard').classList.add('success');
+    setTimeout(() => { showApp(); refresh(); }, 560);
+  } catch (e) {
+    $('loginCard').classList.add('error');
+    $('passwordField').classList.add('error');
+    const err = $('loginError');
+    err.textContent = e.message === 'Wrong password'
+      ? '❌ Wrong password, please try again' : e.message;
+    err.classList.add('show');
+    const panel = $('loginPanel');
+    panel.classList.remove('shake'); void panel.offsetWidth; panel.classList.add('shake');
+    $('password').select();
+  } finally {
+    btn.classList.remove('loading'); btn.disabled = false;
+    if (!$('loginCard').classList.contains('success')) $('loginBtnText').textContent = 'Log in';
+  }
+};
+$('password').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('loginBtn').click(); });
+$('logoutBtn').onclick = async () => { await api('/api/logout', { method: 'POST' }); showLogin(); pendingPage = null; };
+$('resetBtn').onclick = async () => {
+  if (!confirm('Remove the current link and create a new QR code?')) return;
+  try { await api('/api/whatsapp/reset', { method: 'POST' }); toast('Creating a new QR code…'); refresh(); }
+  catch (e) { toast(e.message); }
+};
+
+
+// --- Custom date/time picker (iOS style, no native popup) ---
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DAYS_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+let pickerDate = null;   // selected Date (local)
+let calView = null;      // {y, m} month shown in calendar
+const pad2 = (n) => String(n).padStart(2, '0');
+function pickerDefault() {
+  const d = new Date(Date.now() + 60 * 60 * 1000);
+  d.setSeconds(0, 0);
+  d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5);
+  return d;
+}
+function pickerIsPast() { return !pickerDate || pickerDate.getTime() <= Date.now(); }
+function fmtTime12(d) {
+  let h = d.getHours(); const ap = h >= 12 ? 'PM' : 'AM';
+  h = h % 12; if (h === 0) h = 12;
+  return h + ':' + pad2(d.getMinutes()) + ' ' + ap;
+}
+function fmtDateNice(d) {
+  return DAYS_SHORT[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS_SHORT[d.getMonth()] + ' ' + d.getFullYear();
+}
+function ensureMinuteOption(min) {
+  const sel = $('pickerMinute');
+  if (![...sel.options].some((o) => +o.value === min)) {
+    const o = document.createElement('option');
+    o.value = min; o.textContent = pad2(min);
+    const before = [...sel.options].find((x) => +x.value > min);
+    sel.insertBefore(o, before || null);
+  }
+}
+function syncPicker(activeChip) {
+  const d = pickerDate;
+  $('dueAt').value = d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate())
+    + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  $('pickerDateLabel').textContent = fmtDateNice(d);
+  let h = d.getHours(); const ap = h >= 12 ? 'PM' : 'AM';
+  h = h % 12; if (h === 0) h = 12;
+  $('pickerHour').value = String(h);
+  ensureMinuteOption(d.getMinutes());
+  $('pickerMinute').value = String(d.getMinutes());
+  document.querySelectorAll('#pickerAmpm button').forEach((b) =>
+    b.classList.toggle('active', b.dataset.ampm === ap));
+  document.querySelectorAll('#quickChips button').forEach((b) =>
+    b.classList.toggle('active', b.dataset.quick === activeChip));
+  const past = pickerIsPast();
+  const sum = $('pickerSummary');
+  sum.textContent = past
+    ? 'That time has already passed. Choose a future time.'
+    : 'Reminder on ' + fmtDateNice(d) + ' at ' + fmtTime12(d);
+  sum.classList.toggle('past', past);
+  $('addBtn').disabled = past;
+  if (!$('pickerCal').hidden) renderCalendar();
+}
+function setPicker(d, activeChip) {
+  pickerDate = new Date(d); pickerDate.setSeconds(0, 0);
+  calView = { y: pickerDate.getFullYear(), m: pickerDate.getMonth() };
+  syncPicker(activeChip || '');
+}
+function renderCalendar() {
+  const { y, m } = calView;
+  $('calTitle').textContent = MONTHS[m] + ' ' + y;
+  const now = new Date();
+  $('calPrev').disabled = (y < now.getFullYear()) || (y === now.getFullYear() && m <= now.getMonth());
+  const first = new Date(y, m, 1).getDay();
+  const days = new Date(y, m + 1, 0).getDate();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let html = '';
+  for (let i = 0; i < first; i++) html += '<span class="cal-blank"></span>';
+  for (let day = 1; day <= days; day++) {
+    const dt = new Date(y, m, day);
+    const isToday = dt.getTime() === todayStart.getTime();
+    const isSel = pickerDate && dt.getFullYear() === pickerDate.getFullYear()
+      && dt.getMonth() === pickerDate.getMonth() && dt.getDate() === pickerDate.getDate();
+    const dis = dt < todayStart ? ' disabled' : '';
+    html += '<button type="button" class="cal-day' + (isToday ? ' today' : '') + (isSel ? ' selected' : '')
+      + '" data-day="' + day + '"' + dis + ' aria-label="' + fmtDateNice(dt) + '">' + day + '</button>';
+  }
+  $('calGrid').innerHTML = html;
+  $('calGrid').querySelectorAll('.cal-day:not(:disabled)').forEach((b) => {
+    b.onclick = () => {
+      const d = new Date(pickerDate);
+      d.setFullYear(calView.y, calView.m, +b.dataset.day);
+      setPicker(d, '');
+      $('pickerCal').hidden = true;
+      $('pickerDateBtn').setAttribute('aria-expanded', 'false');
+    };
+  });
+}
+function initPicker() {
+  const hourSel = $('pickerHour'), minSel = $('pickerMinute');
+  for (let h = 1; h <= 12; h++) hourSel.add(new Option(String(h), String(h)));
+  for (let mi = 0; mi < 60; mi += 5) minSel.add(new Option(pad2(mi), String(mi)));
+  const applyTime = () => {
+    const d = new Date(pickerDate);
+    let h = +hourSel.value % 12;
+    const ap = document.querySelector('#pickerAmpm button.active')?.dataset.ampm || 'AM';
+    if (ap === 'PM') h += 12;
+    d.setHours(h, +minSel.value, 0, 0);
+    setPicker(d, '');
+  };
+  hourSel.onchange = applyTime;
+  minSel.onchange = applyTime;
+  document.querySelectorAll('#pickerAmpm button').forEach((b) => {
+    b.onclick = () => {
+      document.querySelectorAll('#pickerAmpm button').forEach((x) =>
+        x.classList.toggle('active', x === b));
+      applyTime();
+    };
+  });
+  document.querySelectorAll('#quickChips button').forEach((b) => {
+    b.onclick = () => {
+      let d;
+      if (b.dataset.quick === 'tomorrow') {
+        d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0);
+      } else {
+        d = new Date(Date.now() + (+b.dataset.quick) * 60 * 1000);
+      }
+      setPicker(d, b.dataset.quick);
+    };
+  });
+  $('pickerDateBtn').onclick = () => {
+    const cal = $('pickerCal');
+    cal.hidden = !cal.hidden;
+    $('pickerDateBtn').setAttribute('aria-expanded', String(!cal.hidden));
+    if (!cal.hidden) { calView = { y: pickerDate.getFullYear(), m: pickerDate.getMonth() }; renderCalendar(); }
+  };
+  $('calPrev').onclick = () => {
+    calView.m--; if (calView.m < 0) { calView.m = 11; calView.y--; }
+    renderCalendar();
+  };
+  $('calNext').onclick = () => {
+    calView.m++; if (calView.m > 11) { calView.m = 0; calView.y++; }
+    renderCalendar();
+  };
+  setPicker(pickerDefault(), '');
+}
+initPicker();
+
+// --- Reminders ---
+function openReminderModal() {
+  const m = $('reminderModal');
+  $('reminderModalError').textContent = '';
+  $('reminderModalError').classList.remove('show');
+  $('pickerCal').hidden = true;
+  $('pickerDateBtn').setAttribute('aria-expanded', 'false');
+  setPicker(pickerDefault(), '');
+  m.hidden = false;
+  m.classList.add('open');
+  document.body.classList.add('modal-open');
+  setTimeout(() => $('target').focus(), 60);
+}
+function closeReminderModal() {
+  const m = $('reminderModal');
+  m.classList.remove('open');
+  m.hidden = true;
+  document.body.classList.remove('modal-open');
+  $('addReminderFab').focus();
+}
+$('addReminderFab').onclick = openReminderModal;
+$('reminderModalClose').onclick = closeReminderModal;
+$('reminderModalCancel').onclick = closeReminderModal;
+$('reminderModal').addEventListener('click', (e) => {
+  if (e.target === $('reminderModal')) closeReminderModal();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('reminderModal').hidden) closeReminderModal();
+});
+$('addBtn').onclick = async () => {
+  const errBox = $('reminderModalError');
+  errBox.textContent = '';
+  errBox.classList.remove('show');
+  if (pickerIsPast()) {
+    errBox.textContent = 'That time has already passed. Choose a future time.';
+    errBox.classList.add('show');
+    return;
+  }
+  $('addBtn').disabled = true;
+  try {
+    await api('/api/reminders', { method: 'POST', body: {
+      targetNumber: $('target').value,
+      text: $('text').value,
+      dueAt: $('dueAt').value ? new Date($('dueAt').value).toISOString() : '',
+      type: $('type').value,
+    }});
+    $('text').value = '';
+    closeReminderModal();
+    toast('Reminder set.');
+    historyFilter = 'all';
+    document.querySelectorAll('#historyFilter button').forEach((x) =>
+      x.classList.toggle('active', x.dataset.filter === 'all'));
+    refresh();
+  } catch (e) {
+    errBox.textContent = e.message;
+    errBox.classList.add('show');
+  } finally {
+    $('addBtn').disabled = pickerIsPast();
+  }
+};
+
+document.querySelectorAll('#historyFilter button').forEach((b) => {
+  b.onclick = () => {
+    historyFilter = b.dataset.filter;
+    document.querySelectorAll('#historyFilter button').forEach((x) =>
+      x.classList.toggle('active', x === b));
+    renderReminders();
+  };
+});
+
+function renderReminders() {
+  const list = remindersCache
+    .filter((r) => historyFilter === 'all' || r.status === historyFilter)
+    .sort((a, b) => new Date(b.createdAt || b.dueAt) - new Date(a.createdAt || a.dueAt));
+  if (!list.length) {
+    $('reminderList').innerHTML = historyFilter === 'all'
+      ? '<div class="history-empty"><div class="empty-plus" aria-hidden="true">+</div>'
+        + '<p><strong>No reminders yet.</strong><br>Tap the + button to add your first reminder.</p></div>'
+      : '<div class="history-empty"><p>No ' + historyFilter + ' reminders.</p></div>';
+    return;
+  }
+  $('reminderList').innerHTML = '<div class="reminder-items">' +
+    list.map((r, i) => `<article class="reminder-item" style="animation-delay:${i * 55}ms">
+      <div class="reminder-when">
+        <strong>${esc(new Date(r.dueAt).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))}</strong>
+        <span>+${esc(r.targetNumber)}</span>
+      </div>
+      <div class="reminder-main">
+        <p>${esc(r.text)}</p>
+        ${r.result ? `<span class="muted">${esc(r.result)}</span>` : ''}
+        <span class="type-chip">${esc(r.type)}</span>
+      </div>
+      <div class="reminder-side">
+        <span class="badge ${esc(r.status)}">${esc(r.status)}</span>
+        ${r.status === 'pending'
+          ? `<button class="danger" onclick="deleteReminder('${esc(r.id)}')">Delete</button>` : ''}
+      </div>
+    </article>`).join('') + '</div>';
+}
+
+async function deleteReminder(id) {
+  try { await api('/api/reminders/' + id, { method: 'DELETE' }); refresh(); }
+  catch (e) { toast(e.message); }
+}
+window.deleteReminder = deleteReminder;
+
+// --- Test message / call (WhatsApp Connection page) ---
+$('testMsgBtn').onclick = async () => {
+  try {
+    toast('Sending message…');
+    await api('/api/test/message', { method: 'POST', body: { targetNumber: $('testTarget').value, text: $('testText').value || undefined } });
+    toast('Test message sent.');
+  } catch (e) { toast(e.message); }
+};
+$('testCallBtn').onclick = async () => {
+  try {
+    toast('Calling… please answer your phone.');
+    await api('/api/test/call', { method: 'POST', body: { targetNumber: $('testTarget').value, text: $('testText').value || undefined } });
+    toast('Test call finished.');
+  } catch (e) { toast(e.message); }
+};
+
+// --- Categories ---
+async function loadCategories() {
+  try {
+    const { categories } = await api('/api/categories');
+    categoriesCache = categories;
+    renderCategories();
+  } catch { /* login screen already shown */ }
+}
+
+function renderCategories() {
+  const active = categoriesCache.find((c) => c.active);
+  $('activeCategoryBanner').innerHTML = active
+    ? '<span class="banner-check">✓</span><span>Active category: <b>' + esc(active.name) + '</b> — the assistant talks based on this category.</span>'
+    : 'No active category.';
+  $('categoryList').innerHTML = categoriesCache.map((c) => `
+    <div class="cat-card ${c.active ? 'active' : ''}">
+      <h3>${esc(c.name)}
+        ${c.active ? '<span class="badge active-badge">✓ Active</span>' : ''}
+        ${c.preset ? '<span class="badge preset-badge">Preset</span>' : '<span class="badge preset-badge">Mine</span>'}
+      </h3>
+      <p>${esc(c.instruction)}</p>
+      <div class="cat-actions">
+        ${c.active
+          ? '<button class="secondary" disabled>Currently active</button>'
+          : `<button class="secondary" onclick="activateCategory('${esc(c.id)}')">Use this category</button>`}
+        ${c.preset ? '' : `<button class="secondary" onclick="editCategory('${esc(c.id)}')">Edit</button>
+        <button class="danger" onclick="deleteCategory('${esc(c.id)}')">Delete</button>`}
+      </div>
+    </div>`).join('');
+}
+
+async function activateCategory(id) {
+  try {
+    const { category } = await api('/api/categories/' + id + '/activate', { method: 'POST' });
+    toast('Active category: ' + category.name);
+    loadCategories();
+  } catch (e) { toast(e.message); }
+}
+window.activateCategory = activateCategory;
+
+function editCategory(id) {
+  const c = categoriesCache.find((x) => x.id === id);
+  if (!c) return;
+  editingCategoryId = id;
+  $('catName').value = c.name;
+  $('catInstruction').value = c.instruction;
+  $('categoryFormTitle').textContent = 'Edit Category';
+  $('addCategoryBtn').textContent = 'Save changes';
+  $('cancelEditCategoryBtn').hidden = false;
+  $('catName').focus();
+  $('catName').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+window.editCategory = editCategory;
+
+function resetCategoryForm() {
+  editingCategoryId = null;
+  $('catName').value = '';
+  $('catInstruction').value = '';
+  $('categoryFormTitle').textContent = 'Add Your Own Category';
+  $('addCategoryBtn').textContent = 'Add category';
+  $('cancelEditCategoryBtn').hidden = true;
+}
+$('cancelEditCategoryBtn').onclick = resetCategoryForm;
+
+async function deleteCategory(id) {
+  const c = categoriesCache.find((x) => x.id === id);
+  if (!confirm('Delete category "' + (c ? c.name : '') + '"?')) return;
+  try {
+    await api('/api/categories/' + id, { method: 'DELETE' });
+    toast('Category deleted.');
+    if (editingCategoryId === id) resetCategoryForm();
+    loadCategories();
+  } catch (e) { toast(e.message); }
+}
+window.deleteCategory = deleteCategory;
+
+$('addCategoryBtn').onclick = async () => {
+  const body = { name: $('catName').value, instruction: $('catInstruction').value };
+  try {
+    if (editingCategoryId) {
+      await api('/api/categories/' + editingCategoryId, { method: 'PUT', body });
+      toast('Category updated.');
+    } else {
+      const { category } = await api('/api/categories', { method: 'POST', body });
+      toast('Category added: ' + category.name + '. Tap "Use this category" to activate it.');
+    }
+    resetCategoryForm();
+    loadCategories();
+  } catch (e) { toast(e.message); }
+};
+
+// --- API Key ---
+function showKeyResult(kind, message) {
+  const el = $('apiKeyResult');
+  el.className = 'key-result show ' + kind;
+  el.textContent = message;
+}
+
+async function loadApiKeyStatus() {
+  try {
+    const { apiKey } = await api('/api/settings/api-key');
+    renderApiKeyStatus(apiKey);
+  } catch { /* login screen already shown */ }
+}
+
+function renderApiKeyStatus(apiKey) {
+  $('removeApiKeyBtn').hidden = !apiKey.saved;
+  if (apiKey.source === 'saved') {
+    $('apiKeyStatus').innerHTML = '<span class="key-dot good"></span>Your saved key is in use: <span class="key-masked">'
+      + esc(apiKey.masked) + '</span>'
+      + (apiKey.verifiedAt ? '<br><span class="muted">Verified on '
+        + esc(new Date(apiKey.verifiedAt).toLocaleString()) + '</span>' : '');
+  } else if (apiKey.source === 'server') {
+    $('apiKeyStatus').innerHTML = '<span class="key-dot info"></span>A server key is currently in use: <span class="key-masked">'
+      + esc(apiKey.masked) + '</span><br><span class="muted">Save your own key below and the assistant will use yours instead.</span>';
+  } else {
+    $('apiKeyStatus').innerHTML = '<span class="key-dot bad"></span>No API key yet. Add your Gemini API key below so the assistant can talk.';
+  }
+}
+
+$('toggleApiKey').onclick = () => {
+  const input = $('apiKeyInput');
+  const showing = input.type === 'password';
+  input.type = showing ? 'text' : 'password';
+  $('toggleApiKey').classList.toggle('showing', showing);
+  input.focus();
+};
+
+$('verifyApiKeyBtn').onclick = async () => {
+  const btn = $('verifyApiKeyBtn');
+  btn.disabled = true;
+  showKeyResult('info', 'Verifying with Google…');
+  try {
+    const result = await api('/api/settings/api-key/verify', {
+      method: 'POST', body: { key: $('apiKeyInput').value.trim() || undefined },
+    });
+    showKeyResult(result.ok ? 'ok' : 'bad',
+      (result.ok ? '✅ ' : '❌ ') + result.message);
+  } catch (e) { showKeyResult('bad', '❌ ' + e.message); }
+  finally { btn.disabled = false; }
+};
+
+$('saveApiKeyBtn').onclick = async () => {
+  const key = $('apiKeyInput').value.trim();
+  if (!key) { showKeyResult('bad', '❌ Enter an API key first.'); return; }
+  const btn = $('saveApiKeyBtn');
+  btn.disabled = true;
+  showKeyResult('info', 'Verifying and saving…');
+  try {
+    const result = await api('/api/settings/api-key', { method: 'POST', body: { key } });
+    $('apiKeyInput').value = '';
+    renderApiKeyStatus(result.apiKey);
+    showKeyResult('ok', '✅ ' + result.message);
+    toast('API key saved.');
+  } catch (e) { showKeyResult('bad', '❌ ' + e.message); }
+  finally { btn.disabled = false; }
+};
+
+$('removeApiKeyBtn').onclick = async () => {
+  if (!confirm('Remove your saved API key? The assistant will fall back to the server key if one is set.')) return;
+  try {
+    const result = await api('/api/settings/api-key', { method: 'DELETE' });
+    renderApiKeyStatus(result.apiKey);
+    showKeyResult('info', 'Saved key removed.');
+  } catch (e) { showKeyResult('bad', '❌ ' + e.message); }
+};
+
+// --- Status polling ---
+const STATUS_LABEL = {
+  disconnected: 'Disconnected — reconnecting…',
+  connecting: 'Connecting…',
+  qr: 'Waiting for QR scan',
+  connected: 'Connected',
+  logged_out: 'Logged out',
+};
+
+async function refresh() {
+  if (document.hidden) return;
+  let data;
+  try { data = await api('/api/status'); } catch { return; }
+  showApp();
+  const wa = data.whatsapp;
+  connected = wa.status === 'connected';
+  document.body.dataset.status = wa.status;
+  $('dot').className = 'dot ' + wa.status;
+  $('statusText').textContent = STATUS_LABEL[wa.status] || wa.status;
+  const chips = [];
+  if (connected && wa.me) chips.push('<span class="info-chip">Assistant&nbsp;<b>+' + esc(wa.me) + '</b></span>');
+  chips.push('<span class="info-chip ' + (wa.callsAvailable ? 'good' : 'bad') + '"><i></i>Calls '
+    + (wa.callsAvailable ? 'available' : 'unavailable') + '</span>');
+  const chipsHtml = chips.join('');
+  if ($('statusChips').innerHTML !== chipsHtml) $('statusChips').innerHTML = chipsHtml;
+  const notes = [];
+  if (!wa.callsAvailable && wa.callError) notes.push(wa.callError);
+  if (wa.lastError) notes.push(wa.lastError);
+  $('statusDetail').textContent = notes.join('  •  ');
+  $('qrBox').hidden = !(wa.status === 'qr' && wa.qrDataUrl);
+  if (wa.qrDataUrl && $('qrImg').src !== wa.qrDataUrl) $('qrImg').src = wa.qrDataUrl;
+  if (wa.defaultTargetNumber) {
+    if (!$('target').value) $('target').value = wa.defaultTargetNumber;
+    if (!$('testTarget').value) $('testTarget').value = wa.defaultTargetNumber;
+  }
+  $('testMsgBtn').disabled = !connected;
+  $('testCallBtn').disabled = !connected || !wa.callsAvailable;
+
+  try {
+    const { reminders } = await api('/api/reminders');
+    const sig = JSON.stringify(reminders);
+    if (sig !== refresh._remSig) { refresh._remSig = sig; remindersCache = reminders; renderReminders(); }
+  } catch { /* login screen already shown */ }
+}
+
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>
