@@ -67,6 +67,12 @@ app.post('/api/logout', (req, res) => {
   res.json({ ok: true });
 });
 
+// Quiet session check for page load: always 200 so a logged-out visit
+// produces no 401 console errors. Protected APIs still return 401.
+app.get('/api/session', (req, res) => {
+  res.json({ authenticated: isAuthed(req), authRequired: !!config.adminPassword });
+});
+
 app.get('/api/status', requireAuth, (req, res) => {
   res.json({
     whatsapp: whatsapp.publicStatus(),
